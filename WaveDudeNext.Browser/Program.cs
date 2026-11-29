@@ -15,6 +15,8 @@
 // version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 // <https://www.gnu.org/licenses/>.
 
+using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 using Avalonia;
@@ -22,7 +24,9 @@ using Avalonia.Browser;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
 using Avalonia.Threading;
+using WaveDudeNext.App.Theming;
 using WaveDudeNext.Engine;
+using WaveDudeNext.Export;
 using WaveDudeNext.Runs;
 using WaveDudeNext.UI;
 
@@ -49,11 +53,16 @@ internal static partial class Program
 	/// <summary>The system's own font where the browser hands it over (<see cref="SystemFont"/>); null where it does not.</summary>
 	private static SystemFont? _systemFont;
 
+	/// <summary>The context of the thread the page's scripts are called from, <c>Main</c>'s, for what another thread has to tell the page.</summary>
+	private static SynchronizationContext? _scripts;
+
 	private static async Task Main(string[] args)
 	{
 		// the thread the page's scripts can be called from: the console target posts its lines here, the GPU engine its
 		// calls to the card, the frame cache its file calls
 		SynchronizationContext? scripts = SynchronizationContext.Current;
+		// the page's loading mark is told how far the start is (main.js, waveDudeStage): the program runs
+		ShowStage(1);
 		App.App.SetupLogging(new BrowserConsoleTarget(scripts));
 		// what a desktop head's first line says with its executable's path: here the page's address, which main.js
 		// hands over as the one argument
@@ -66,10 +75,14 @@ internal static partial class Program
 		if (scripts != null)
 		{
 			App.App.Stopped = message => scripts.Post(static state => ShowStopped((string)state!), message);
+			// the page's loading mark goes when the program's first picture is on the screen (index.html, main.js)
+			App.App.Shown = () => scripts.Post(static _ => HideLoadingMark(), null);
 		}
 		// the program's memory in its two parts, before anything large is allocated: the heap below, a run's frames
-		// above (FrameArena says why)
-		if (FrameArena.TryCreate(FrameMemory.BrowserReserve, out string layout) is { } frames)
+		// above (FrameArena says why). The memory's ceiling is main.js's second argument: 4 GB, or less where the
+		// browser refused that
+		long granted = args.Length > 1 && long.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out long ceiling) && ceiling > 0 ? ceiling : long.MaxValue;
+		if (FrameArena.TryCreate(FrameMemory.BrowserReserve, granted, out string layout) is { } frames)
 		{
 			FrameMemory.Allocator = frames;
 		}
@@ -77,11 +90,20 @@ internal static partial class Program
 		if (scripts != null)
 		{
 			ScriptThread.Use(scripts);
+			// what the page's scripts are asked for at the start is asked all at once (2026-11-22): each is a script
+			// fetched from the server and a question or two, none needs another's answer, and one after the other they
+			// were as many trips to the server ahead of the application's own start
+			long asked = Stopwatch.GetTimestamp();
+			Task<LocalStorageSettings> settings = LocalStorageSettings.CreateAsync();
+			Task<SystemFont?> systemFont = SystemFont.CreateAsync();
+			Task<PageDrops> drops = PageDrops.CreateAsync();
+			Task<PageDrags> drags = PageDrags.CreateAsync();
+			Task<PlatformH264Encoder?> encoder = WebCodecsH264Encoder.FindAsync();
 			// the user settings are kept in the browser's local storage (2026-11-14, the user's choice), where the desktop
 			// heads have a file; before anything asks for a setting, since the settings are read at their first use
 			try
 			{
-				SettingsStore.Current = await LocalStorageSettings.CreateAsync();
+				SettingsStore.Current = await settings;
 			}
 			catch (Exception ex)
 			{
@@ -93,14 +115,42 @@ internal static partial class Program
 			// the system's own font in place of the one this head carries, where the browser hands a page the installed
 			// fonts and the user has allowed it (the View menu's "Use the system's font", 2026-11-14, the user's design);
 			// where the permission was given on an earlier visit the page has read the faces by now
-			_systemFont = await SystemFont.CreateAsync();
+			_systemFont = await systemFont;
 			App.App.SystemFont = _systemFont;
+			// a drop from outside the page is read by the page's own script, since the framework's reaches the program
+			// without its data here (page-drop.js says why)
+			try
+			{
+				App.App.PageDrops = await drops;
+			}
+			catch (Exception ex)
+			{
+				App.App.Logger.Warn(ex, "The script that reads a drop could not be loaded: files and text dropped on the page are not taken");
+			}
+			// and a drag out of the page is the browser's own, since the framework's cannot leave the page (page-drag.js)
+			try
+			{
+				App.App.PageDrags = await drags;
+			}
+			catch (Exception ex)
+			{
+				App.App.Logger.Warn(ex, "The script of the browser's drag could not be loaded: a row is dragged inside the page alone");
+			}
+			App.App.Logger.Debug("The page's scripts had answered {Elapsed:0} ms after they were asked", Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
+			// the browser's own H.264 encoder is not waited for: its answer is wanted at the first export, and a browser
+			// takes its time over it (it asks the graphics card what it encodes; most of a second in Edge, measured)
+			_ = UseEncoderAsync(encoder, asked);
 		}
 		// the browser's GPU engine stands in for the OpenCL one, which a browser does not have; where the browser has
 		// no WebGPU either, the factory says why and gives the CPU engine
 		WaveEngineFactory.PlatformGpu = WebGpuWaveSimulator.TryCreate;
+		// and the About box names that engine's device where a desktop's names OpenCL's
+		App.App.PlatformGpuDevice = () => WebGpuWaveSimulator.Adapter;
 		try
 		{
+			// the loading mark: the application is being set up; and, from the builder's AfterSetup, its view is made
+			ShowStage(2);
+			_scripts = scripts;
 			await BuildAvaloniaApp().StartBrowserAppAsync("out");
 		}
 		catch (Exception ex)
@@ -108,6 +158,25 @@ internal static partial class Program
 			// the page would stay empty without a word: the browser's console is this head's log
 			App.App.Logger.Fatal(ex, "The application could not start");
 			throw;
+		}
+	}
+
+	/// <summary>
+	/// The browser's own H.264 encoder, where it has one for a page (WebCodecs), becomes the head's
+	/// (<see cref="ExportFormats.PlatformH264"/>) when the browser has answered: MP4 is among the export formats
+	/// from then on, and in no dialog of this head where the browser has none. The scripts' thread.
+	/// </summary>
+	private static async Task UseEncoderAsync(Task<PlatformH264Encoder?> encoder, long asked)
+	{
+		try
+		{
+			ExportFormats.PlatformH264 = await encoder;
+			App.App.Logger.Debug("H.264: {Encoder} (answered after {Elapsed:0} ms)",
+				ExportFormats.PlatformH264?.Description ?? "the browser hands the page no encoder; MP4 is not among the export formats", Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
+		}
+		catch (Exception ex)
+		{
+			App.App.Logger.Warn(ex, "The browser's H.264 encoder could not be asked for: MP4 is not among the export formats");
 		}
 	}
 
@@ -122,12 +191,29 @@ internal static partial class Program
 	/// Avalonia's Skia backend takes an unspecified hinting mode as full hinting by the font's own instructions
 	/// (<c>GlyphRunImpl.CreateFont</c>, read at 12.1.5). Where the system's own font came with the page's load it takes
 	/// the carried one's place before the view exists (<see cref="SystemFont.UseAtStart"/>; the builder runs these
-	/// after the application's own initialisation and before its view is made, in the order given here).
+	/// after the application's own initialisation and before its view is made, in the order given here). The glyphs
+	/// are placed on whole pixels as in the desktop head (<see cref="WholePixelShaper"/>, 2026-11-21, the user's
+	/// choice: without it this head's stems lay across two columns); it is bound once the platform's services are up
+	/// and before any text is shaped, and where it cannot be, the head runs without it and says so in the log.
 	/// </summary>
 	public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App.App>()
 		.ConfigureFonts(fonts => fonts.AddFontCollection(new EmbeddedFontCollection(
 			new Uri(FontCollectionKey, UriKind.Absolute), new Uri(FontSource, UriKind.Absolute))))
-		.AfterSetup(_ => _systemFont?.UseAtStart())
+		.AfterPlatformServicesSetup(_ => WholePixelShaper.Install())
+		.AfterSetup(_ =>
+		{
+			_systemFont?.UseAtStart();
+			// the loading mark's last stage, told at once where this is the scripts' own thread: a message posted to
+			// it would wait until the view is made, which is the stage it is to announce
+			if (SynchronizationContext.Current == _scripts)
+			{
+				ShowStage(3);
+			}
+			else
+			{
+				_scripts?.Post(static _ => ShowStage(3), null);
+			}
+		})
 		.With(new FontManagerOptions { DefaultFamilyName = FontFamilyName });
 
 	/// <summary>
@@ -148,6 +234,19 @@ internal static partial class Program
 	/// <summary>main.js: the notice over the page that the program has stopped, with the error's words; the first call's stays.</summary>
 	[JSImport("globalThis.waveDudeStopped")]
 	private static partial void ShowStopped(string message);
+
+	/// <summary>main.js: the page's loading mark, shown from the page's first moment, is taken away.</summary>
+	[JSImport("globalThis.waveDudeStarted")]
+	private static partial void HideLoadingMark();
+
+	/// <summary>
+	/// main.js: the loading mark's bar goes on to the end of a stage of the start (2026-11-22, the user's report of
+	/// a long gap after "Starting…", the bar having stood full for the seconds the program takes): 1 when Main
+	/// runs, 2 when the application is being set up, 3 when it is set up and its view is being made. The scripts'
+	/// thread.
+	/// </summary>
+	[JSImport("globalThis.waveDudeStage")]
+	private static partial void ShowStage(int stage);
 
 	/// <summary>
 	/// An error of the page's own scripts that nothing caught, or a promise nothing took the rejection of (main.js

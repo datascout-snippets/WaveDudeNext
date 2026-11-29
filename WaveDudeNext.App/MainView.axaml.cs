@@ -30,6 +30,7 @@ using WaveDudeNext.App.Localization;
 using WaveDudeNext.App.Logging;
 using WaveDudeNext.App.Platform;
 using WaveDudeNext.App.Theming;
+using WaveDudeNext.Rendering;
 using WaveDudeNext.Runs;
 using WaveDudeNext.UI;
 
@@ -47,8 +48,11 @@ namespace WaveDudeNext.App;
 /// A view and not a window (2026-11-12, for the browser head, which has no windows): the desktop head's
 /// <see cref="MainWindow"/> hosts it and keeps the title, the placement, the closing and the zoom; the browser head
 /// shows it as its single view. What needs the top level it sits in (the key bindings, which must work with the focus
-/// anywhere, F10, a window's activation) is put there when the view joins it; what needs a window (the dialogs, About,
-/// the manual, Exit) asks for <see cref="OwnerWindow"/> and, where there is none yet, says so in the log.
+/// anywhere, F10, a window's activation) is put there when the view joins it. The dialogs (the message box, the
+/// memory warning, About, the manual) are views too, each shown in a window of its own over the view's window and,
+/// where there are no windows, over the view itself, in the <see cref="DialogOverlay"/> the markup holds above the
+/// content (2026-11-15, the user's design: the same markup for both heads); Exit closes the view's window and does
+/// nothing where there is none.
 /// </para>
 /// </summary>
 public partial class MainView : UserControl
@@ -57,9 +61,18 @@ public partial class MainView : UserControl
 
 	private readonly ProjectItems _items;
 	private readonly ObjectClipboard _clipboard;
+	/// <summary>The system's clipboard under <see cref="_clipboard"/>: asked directly where a paste must read it first (<see cref="PasteAsync"/>).</summary>
+	private readonly AvaloniaClipboard _systemClipboard;
 	private readonly UndoHistory _history;
 	private readonly ExportPaths _exportPaths;
+	private readonly AvaloniaExportDialogs _exportDialogs;
 	private readonly EditBoundaries _boundaries;
+	/// <summary>
+	/// The picked file the open project was read from or last written to, where files have no paths (the browser head):
+	/// File > Save writes there again, as it writes to the document's file name on a desktop. Null for a project with a
+	/// path, and for one that came from no file.
+	/// </summary>
+	private IStorageFile? _projectFile;
 	private readonly List<KeyBinding> _keyBindings = [];
 	private TopLevel? _topLevel;
 
@@ -74,7 +87,10 @@ public partial class MainView : UserControl
 		SceneComposer = new SceneComposer(Document, decoder, new AvaloniaSynchronizationContext(DispatcherPriority.Background));
 		_exportPaths = new ExportPaths(Document);
 		_items = new ProjectItems(Document, Selection);
-		_clipboard = new ObjectClipboard(Document, Selection, _items, new AvaloniaClipboard(this));
+		_systemClipboard = new AvaloniaClipboard(this);
+		// a read behind a question found the clipboard changed: Paste is asked again
+		_systemClipboard.Changed += (_, _) => Commands.Requery();
+		_clipboard = new ObjectClipboard(Document, Selection, _items, _systemClipboard);
 		_history = new UndoHistory(Document, Selection);
 		_history.PropertyChanged += (_, _) => Commands.Requery();
 		// a step written back by Undo or Redo: the colours of the project as it is now (see OnProjectChanged)
@@ -90,11 +106,17 @@ public partial class MainView : UserControl
 		};
 		RunHost.RunStateChanged += (_, _) => Commands.Requery();
 		Live = new LivePreview(Document, RunHost, Preview, Busy, SceneComposer, new AvaloniaSynchronizationContext(DispatcherPriority.Normal));
-		Exporter = new Exporter(Document, RunHost, Preview, Busy, SceneComposer, _exportPaths, new AvaloniaExportDialogs(this), new SkiaFrameDecorators(), new AvaloniaSynchronizationContext(DispatcherPriority.Normal));
+		_exportDialogs = new AvaloniaExportDialogs(this);
+		Exporter = new Exporter(Document, RunHost, Preview, Busy, SceneComposer, _exportPaths, _exportDialogs, new SkiaFrameDecorators(), new AvaloniaSynchronizationContext(DispatcherPriority.Normal));
 		Exporter.PropertyChanged += (_, _) => Commands.Requery();
 		Exporter.Failed += OnExportFailed;
-		// the auto re-run held back during the export may be due now
-		Exporter.Finished += (_, _) => Live.RunFinished();
+		// the auto re-run held back during the export may be due now; and what the export wrote for a picked file
+		// without a path (the browser head) goes into that file
+		Exporter.Finished += (_, _) =>
+		{
+			Live.RunFinished();
+			Fire(DeliverExportAsync());
+		};
 		AutoBrightness = new AutoBrightness(Document, RunHost, Preview, Busy, SceneComposer, new AvaloniaSynchronizationContext(DispatcherPriority.Normal));
 		AutoBrightness.PropertyChanged += (_, _) => Commands.Requery();
 		// a fit that computed its frame arrived after the command that asked for it: an edit complete in itself
@@ -135,6 +157,13 @@ public partial class MainView : UserControl
 		OnProjectReplaced();
 		DataContext = this;
 		InitializeComponent();
+		dialogOverlay.PropertyChanged += (_, args) =>
+		{
+			if (args.Property == DialogOverlay.IsOpenProperty)
+			{
+				OnDialogsChanged();
+			}
+		};
 		// an edit has finished when the view's input says so: the undo step ends, the stale run is redone
 		_boundaries = new EditBoundaries(this, OnEditFinished);
 		WireCommands();
@@ -159,7 +188,7 @@ public partial class MainView : UserControl
 		AddHandler(DragDrop.DropEvent, OnDrop);
 	}
 
-	/// <summary>The window this view is in, the owner of its dialogs; null where the platform has no windows (the browser) and before the view is shown.</summary>
+	/// <summary>The window this view is in, which Exit closes; null where the platform has no windows (the browser) and before the view is shown.</summary>
 	private Window? OwnerWindow => TopLevel.GetTopLevel(this) as Window;
 
 	/// <summary>
@@ -241,6 +270,13 @@ public partial class MainView : UserControl
 	/// <summary>The system's own font where the head offers it (<see cref="App.SystemFont"/>), for the View menu's entry; null in the desktop head.</summary>
 	public ISystemFont? SystemFont => App.SystemFont;
 
+	/// <summary>
+	/// Whether the application runs as a page in a browser, for the View menu: the UI zoom is the browser's own there
+	/// (it scales the page, and with it this view, which is drawn at the page's pixel density), so the menu's factors,
+	/// which scale a window's content, give way to an entry that says so.
+	/// </summary>
+	public bool IsInBrowser => OperatingSystem.IsBrowser();
+
 	/// <summary>An edit has finished (the window's input said so, or an edit complete in itself arrived): the undo step ends, the stale run is redone.</summary>
 	private void OnEditFinished()
 	{
@@ -260,6 +296,7 @@ public partial class MainView : UserControl
 	/// <summary>A new project: the selection, the scene and the export paths start over, the undo history with it, and the live rules last, so their first frame follows the new scene.</summary>
 	private void OnProjectReplaced()
 	{
+		_projectFile = null;
 		Selection.Items.Clear();
 		SceneComposer.Reset();
 		_exportPaths.Forget();
@@ -362,14 +399,9 @@ public partial class MainView : UserControl
 			Logger.Debug("Edits discarded without asking (WAVEDUDE_DISCARD_EDITS)");
 			return true;
 		}
-		if (OwnerWindow is not { } owner)
-		{
-			// the browser head has no dialogs yet, and no way to save either: the edits go, and the log says so
-			Logger.Info("Edits discarded without asking: this head cannot ask yet");
-			return true;
-		}
+		// in the application's own message box: a window over the view's on a desktop, over the view itself in a browser
 		string name = Document.Filename != null ? Path.GetFileName(Document.Filename) : Text("Untitled");
-		MessageAnswer answer = await MessageWindow.Show(owner, string.Format(Text("SaveChangesFormat"), name), MessageKind.Question, MessageButtons.SaveDiscardCancel);
+		MessageAnswer answer = await MessageView.Show(this, string.Format(Text("SaveChangesFormat"), name), MessageKind.Question, MessageButtons.SaveDiscardCancel);
 		return answer switch
 		{
 			MessageAnswer.Save => await SaveAsync(),
@@ -378,47 +410,59 @@ public partial class MainView : UserControl
 		};
 	}
 
-	/// <summary>Shows an error with the exception's own words on a second line; where no window can show it yet (the browser head), the log carries it, and with the log the status bar and the Messages pane.</summary>
+	/// <summary>Shows an error in the application's message box, with the exception's own words on a second line.</summary>
 	private Task ShowErrorAsync(string message, Exception? error)
 	{
 		string text = error == null ? message : message + Environment.NewLine + (error is RunSpecException { Key: { } key } && this.TryFindResource(key, out object? reason) && reason is string words ? words : error.Message);
-		if (OwnerWindow is { } owner)
-		{
-			return MessageWindow.Show(owner, text, MessageKind.Error, MessageButtons.Ok);
-		}
-		Logger.Error(error, "{Message}", text.ReplaceLineEndings(" "));
-		return Task.CompletedTask;
+		return MessageView.Show(this, text, MessageKind.Error, MessageButtons.Ok);
 	}
 
 	/// <summary>The file pickers of the top level the view is in; null before it is shown.</summary>
 	private IStorageProvider? Storage => TopLevel.GetTopLevel(this)?.StorageProvider;
 
-	/// <summary>Picks one file to open; null when cancelled. A null title leaves the platform's own.</summary>
-	private async Task<string?> PickOpenFileAsync(string? title, string filter, string? startFolder)
+	/// <summary>
+	/// Picks one file to open; null when cancelled. A null title leaves the platform's own. The file has a path on a
+	/// desktop; a browser hands a page the file's name and contents alone (<see cref="OpenPickedAsync"/>).
+	/// </summary>
+	private async Task<IStorageFile?> PickOpenFileAsync(string? title, IReadOnlyList<FilePickerFileType> types, string? startFolder)
 	{
 		if (Storage is not { } storage)
 		{
 			return null;
 		}
-		IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+		IReadOnlyList<IStorageFile> files = await PickedFiles.OpenAsync(storage, new FilePickerOpenOptions
 		{
 			Title = title,
 			AllowMultiple = false,
-			FileTypeFilter = AvaloniaExportDialogs.FileTypesFrom(filter),
+			FileTypeFilter = types,
 			SuggestedStartLocation = await StartFolderAsync(storage, startFolder),
 		});
-		return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+		return files.Count > 0 ? files[0] : null;
 	}
 
-	/// <summary>Picks a file to write; null when cancelled.</summary>
-	private async Task<string?> PickSaveFileAsync(string? title, string filter, string suggestedName, string? defaultExtension, string? startFolder)
+	/// <summary>
+	/// The file types File > Open offers: the string table's list (projects, Wave Dude 2D projects, XML files, all
+	/// files); in a browser the projects' entry alone, a page reading project files alone so far
+	/// (<see cref="OpenPickedAsync"/>).
+	/// </summary>
+	private IReadOnlyList<FilePickerFileType> OpenFileTypes()
+	{
+		IReadOnlyList<FilePickerFileType> types = PickedFiles.TypesFrom(Text("OpenFileDialogFilter"));
+		return OperatingSystem.IsBrowser() && types.Count > 0 ? [types[0]] : types;
+	}
+
+	/// <summary>
+	/// Picks a file to write; null when cancelled. The file has a path on a desktop; in a browser it is written
+	/// through the picked file itself (<see cref="PickedFiles"/>).
+	/// </summary>
+	private async Task<IStorageFile?> PickSaveFileAsync(string? title, string filter, string suggestedName, string? defaultExtension, string? startFolder)
 	{
 		if (Storage is not { } storage)
 		{
 			return null;
 		}
-		IReadOnlyList<FilePickerFileType> types = AvaloniaExportDialogs.FileTypesFrom(filter);
-		IStorageFile? file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+		IReadOnlyList<FilePickerFileType> types = PickedFiles.TypesFrom(filter);
+		return await PickedFiles.SaveAsync(storage, new FilePickerSaveOptions
 		{
 			Title = title,
 			SuggestedFileName = suggestedName,
@@ -428,7 +472,6 @@ public partial class MainView : UserControl
 			ShowOverwritePrompt = true,
 			SuggestedStartLocation = await StartFolderAsync(storage, startFolder),
 		});
-		return file?.TryGetLocalPath();
 	}
 
 	private static async Task<IStorageFolder?> StartFolderAsync(IStorageProvider storage, string? folder) =>
@@ -454,10 +497,56 @@ public partial class MainView : UserControl
 
 	private async Task OpenAsync()
 	{
-		string? file = await PickOpenFileAsync(null, Text("OpenFileDialogFilter"), Document.Folder);
+		IStorageFile? file = await PickOpenFileAsync(null, OpenFileTypes(), Document.Folder);
 		if (file != null && await ConfirmDiscardAsync())
 		{
-			await OpenFileAsync(file);
+			await OpenPickedAsync(file);
+		}
+	}
+
+	/// <summary>
+	/// Opens a file the user picked or dropped: by its path where it has one (a desktop), as any kind the document
+	/// reads; else from its contents (2026-11-15, the user's choice for the browser head, whose picker and drops hand a
+	/// page a file's name and bytes and no path), which so far reads project files alone: the project is unsaved then,
+	/// its file's name suggested, as an example's is. An error is shown.
+	/// </summary>
+	private async Task OpenPickedAsync(IStorageFile file)
+	{
+		if (file.TryGetLocalPath() is { } path)
+		{
+			await OpenFileAsync(path);
+			return;
+		}
+		await OpenContentsAsync(file.Name, () => PickedFiles.ReadAsync(file), file);
+	}
+
+	/// <summary>
+	/// Opens a project from a file's name and contents, read by <paramref name="read"/> only once the name has passed:
+	/// <see cref="OpenPickedAsync"/>'s second half, and a dropped file's way in where a drop is read by the head
+	/// itself (<see cref="App.PageDrops"/>). <paramref name="file"/> is the picked file File > Save writes back
+	/// into; null for a dropped one, which has no such place, so its project is saved through the dialog.
+	/// </summary>
+	private async Task OpenContentsAsync(string name, Func<Task<byte[]>> read, IStorageFile? file)
+	{
+		Exception? error;
+		try
+		{
+			// the bytes first: the project's reader reads as it goes, and a browser's stream answers only asynchronously
+			if (Document.TryOpen(await read(), name, out error) && !ProjectDocument.IsColorSchemeName(name))
+			{
+				// File > Save writes back into this file; a colour scheme's file went into the open project, whose file stays
+				_projectFile = file;
+			}
+		}
+		catch (Exception ex)
+		{
+			// whatever the platform refuses the file with (a browser's errors are its own kind): shown, not fatal
+			Logger.Error(ex, "Error while reading '{Name}'", name);
+			error = ex;
+		}
+		if (error != null)
+		{
+			await ShowErrorAsync(string.Format(Text("OpenError"), name), error);
 		}
 	}
 
@@ -477,13 +566,17 @@ public partial class MainView : UserControl
 		}
 	}
 
-	/// <summary>Save, or Save As for a project without a file; false when the user cancelled or the save failed.</summary>
-	private Task<bool> SaveAsync() => Document.Filename != null ? SaveFileAsync(Document.Filename) : SaveAsAsync();
+	/// <summary>
+	/// Save, or Save As for a project without a file; false when the user cancelled or the save failed. The file is
+	/// the document's path on a desktop, and where files have no paths the picked file the project came from or was
+	/// last saved to.
+	/// </summary>
+	private Task<bool> SaveAsync() => Document.Filename != null ? SaveFileAsync(Document.Filename) : _projectFile != null ? SaveToAsync(_projectFile) : SaveAsAsync();
 
 	private async Task<bool> SaveAsAsync()
 	{
-		string? file = await PickSaveFileAsync(null, Text("SaveFileDialogFilter"), Document.Filename != null ? Path.GetFileName(Document.Filename) : Document.SuggestedFileName ?? "", ProjectDocument.Extension, Document.Folder);
-		return file != null && await SaveFileAsync(file);
+		IStorageFile? file = await PickSaveFileAsync(null, Text("SaveFileDialogFilter"), Document.Filename != null ? Path.GetFileName(Document.Filename) : Document.SuggestedFileName ?? "", ProjectDocument.Extension, Document.Folder);
+		return file != null && (file.TryGetLocalPath() is { } path ? await SaveFileAsync(path) : await SaveToAsync(file));
 	}
 
 	private async Task<bool> SaveFileAsync(string fileName)
@@ -496,6 +589,50 @@ public partial class MainView : UserControl
 		return false;
 	}
 
+	/// <summary>
+	/// Saves the project into a picked file that has no path (the browser head, 2026-11-15): the project's bytes are
+	/// written through the file itself, and the document is saved under the file's name, which File > Save then writes
+	/// to again. An error is shown.
+	/// </summary>
+	private async Task<bool> SaveToAsync(IStorageFile file)
+	{
+		string name = file.Name;
+		if (Document.TryGetContents(out byte[]? contents, out Exception? error))
+		{
+			try
+			{
+				await PickedFiles.WriteAsync(file, contents);
+				Document.ContentsSaved(name);
+				_projectFile = file;
+				return true;
+			}
+			catch (Exception ex)
+			{
+				// whatever the platform refuses the file with (a browser's errors are its own kind): shown, not fatal
+				Logger.Error(ex, "Error while saving '{Name}'", name);
+				error = ex;
+			}
+		}
+		await ShowErrorAsync(string.Format(Text("SaveError"), name), error);
+		return false;
+	}
+
+	/// <summary>An export has ended: what it wrote for a picked file without a path goes into that file (<see cref="AvaloniaExportDialogs.DeliverAsync"/>); an error is shown.</summary>
+	private async Task DeliverExportAsync()
+	{
+		if (await _exportDialogs.DeliverAsync() is { } error)
+		{
+			await ShowErrorAsync(Text("ExportError"), error);
+		}
+	}
+
+	/// <summary>A probe's data as CSV: the export, which writes the file itself, and then the file's way to where the user picked.</summary>
+	private async Task ExportProbeAsync(WaveDudeNext.Model.Probe probe)
+	{
+		await Exporter.ExportProbeAsync(probe);
+		await DeliverExportAsync();
+	}
+
 	private async Task CloseProjectAsync()
 	{
 		if (await ConfirmDiscardAsync())
@@ -506,10 +643,23 @@ public partial class MainView : UserControl
 
 	private async Task BrowseSceneImageAsync()
 	{
-		string? file = await PickOpenFileAsync(Text("TipBrowseSceneImage"), Text("SceneImageFilter"), Document.Folder);
-		if (file != null)
+		IStorageFile? picked = await PickOpenFileAsync(Text("TipBrowseSceneImage"), PickedFiles.TypesFrom(Text("SceneImageFilter")), Document.Folder);
+		if (picked?.TryGetLocalPath() is { } file)
 		{
 			SceneImage.TryEmbed(file);
+		}
+		else if (picked != null)
+		{
+			// a file without a path (the browser head): embedded from its bytes, known by its name alone
+			try
+			{
+				SceneImage.TryEmbed(await PickedFiles.ReadAsync(picked), picked.Name);
+			}
+			catch (Exception ex)
+			{
+				// whatever the platform refuses the file with (a browser's errors are its own kind): logged, not fatal
+				Logger.Error(ex, "The image could not be loaded: {Message}", ex.Message);
+			}
 		}
 	}
 
@@ -522,15 +672,35 @@ public partial class MainView : UserControl
 		string extension = SceneImage.SaveExtension;
 		// the embedded file's own type; an unknown one gets the picker's list
 		string filter = extension.Length > 0 ? string.Format(Text("SceneImageSaveFilterFormat"), extension) : Text("SceneImageFilter");
-		string? file = await PickSaveFileAsync(Text("TipSaveSceneImage"), filter, SceneImage.SaveFileName, extension.Length > 0 ? extension : null, SceneImage.SaveFolder);
-		if (file == null)
+		IStorageFile? picked = await PickSaveFileAsync(Text("TipSaveSceneImage"), filter, SceneImage.SaveFileName, extension.Length > 0 ? extension : null, SceneImage.SaveFolder);
+		if (picked == null)
 		{
 			Logger.Debug("Scene image save cancelled in the Save dialog");
 			return;
 		}
-		if (!SceneImage.TrySave(file, out Exception? error) && error != null)
+		Exception? error = null;
+		if (picked.TryGetLocalPath() is { } file)
 		{
-			await ShowErrorAsync(string.Format(Text("SceneImageSaveError"), file), error);
+			SceneImage.TrySave(file, out error);
+		}
+		else if (Document.Project.Scene.ImageData is { } bytes)
+		{
+			// a file without a path (the browser head): the embedded bytes written through the picked file itself
+			try
+			{
+				await PickedFiles.WriteAsync(picked, bytes);
+				Logger.Info("Scene image saved: {Size} KB to '{Name}'", Math.Max(1, bytes.Length / 1024), picked.Name);
+			}
+			catch (Exception ex)
+			{
+				// whatever the platform refuses the file with (a browser's errors are its own kind): shown, not fatal
+				Logger.Error(ex, "The scene image could not be saved: {Message}", ex.Message);
+				error = ex;
+			}
+		}
+		if (error != null)
+		{
+			await ShowErrorAsync(string.Format(Text("SceneImageSaveError"), picked.TryGetLocalPath() ?? picked.Name), error);
 		}
 	}
 
@@ -539,20 +709,87 @@ public partial class MainView : UserControl
 	/// <summary>The menu bar is out of the Tab cycle: F10 is the way in (the WPF head's rule). Menu.Open is Avalonia's answer to Alt and F10: the first header takes the keyboard focus, Down opens it, Left and Right move between headers.</summary>
 	private void OnTopLevelKeyDown(object? sender, KeyEventArgs e)
 	{
-		if (!e.Handled && e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.None)
+		if (!e.Handled && e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.None && !dialogOverlay.IsOpen)
 		{
 			menu.Open();
 			e.Handled = true;
 		}
 	}
 
-	/// <summary>A file dropped anywhere on the view opens it (after the save question), as the WPF window does.</summary>
+	/// <summary>
+	/// A file dropped anywhere on the view opens it (after the save question), as the WPF window does: the first with a
+	/// path on a desktop; a file without one, the first, from its contents (<see cref="OpenPickedAsync"/>). Not under
+	/// a dialog over the view, which has the application to itself.
+	/// <para>
+	/// In the browser head a drop from outside the page arrives here without its data (2026-11-15, measured: the page's
+	/// own drop event carries the file, the data transfer here has no format at all): Avalonia.Browser's script hands
+	/// .NET the browser's live items, which the browser empties when the event's handlers have returned, and on the
+	/// threaded runtime .NET reads them only after that. The head therefore reads a drop itself, while the browser
+	/// still has it (<see cref="App.PageDrops"/>, 2026-11-20), and an empty drop is taken from there: its first file
+	/// from its contents. Dropped objects, text, are the pictures' and the tree's, which ask the same place.
+	/// </para>
+	/// </summary>
 	private async void OnDrop(object? sender, DragEventArgs e)
 	{
-		string? file = e.DataTransfer.TryGetFiles()?.Select(item => item.TryGetLocalPath()).FirstOrDefault(path => path != null);
-		if (file != null && await ConfirmDiscardAsync())
+		List<IStorageItem>? items = e.DataTransfer.TryGetFiles()?.ToList();
+		string formats = string.Join(", ", e.DataTransfer.Formats);
+		Logger.Debug("Drop on the view: {Files} file(s), formats: {Formats}{Dialog}", items?.Count ?? 0, formats.Length > 0 ? formats : "none", dialogOverlay.IsOpen ? "; ignored under a dialog" : "");
+		if (dialogOverlay.IsOpen)
 		{
-			await OpenFileAsync(file);
+			return;
+		}
+		if (formats.Length == 0 && App.PageDrops is { } page)
+		{
+			IReadOnlyList<string> names = page.Files();
+			Logger.Debug("The drop as the page itself read it: {Files} file(s){First}", names.Count, names.Count > 0 ? ", the first '" + names[0] + "'" : "");
+			if (names.Count > 0 && await ConfirmDiscardAsync())
+			{
+				await OpenContentsAsync(names[0], () => page.ReadAsync(0), null);
+			}
+			return;
+		}
+		if (items is not { Count: > 0 })
+		{
+			return;
+		}
+		if (items.Select(item => item.TryGetLocalPath()).FirstOrDefault(path => path != null) is { } file)
+		{
+			if (await ConfirmDiscardAsync())
+			{
+				await OpenFileAsync(file);
+			}
+		}
+		else if (items.OfType<IStorageFile>().FirstOrDefault() is { } contents && await ConfirmDiscardAsync())
+		{
+			await OpenPickedAsync(contents);
+		}
+	}
+
+	// ---- the dialogs over the view (a head without windows)
+
+	/// <summary>
+	/// A dialog was opened over the view or the last one closed (<see cref="DialogOverlay"/>, the browser head's
+	/// dialogs): while one is open the application under it is out of reach. The markup disables the content; here the
+	/// view's key bindings leave the top level, where they would be tried before the dialog sees a key (Esc is Stop's),
+	/// and come back when the dialogs have gone, and a menu bar that Alt opened under the dialog is closed again.
+	/// </summary>
+	private void OnDialogsChanged()
+	{
+		if (_topLevel is not { } top)
+		{
+			return;
+		}
+		if (dialogOverlay.IsOpen)
+		{
+			foreach (KeyBinding binding in _keyBindings)
+			{
+				top.KeyBindings.Remove(binding);
+			}
+		}
+		else
+		{
+			top.KeyBindings.AddRange(_keyBindings);
+			menu.Close();
 		}
 	}
 

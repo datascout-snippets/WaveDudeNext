@@ -1223,13 +1223,22 @@ public sealed class SceneOverlay : Panel
 		/// <summary>The objects' text in <paramref name="data"/>: the application's format, else plain text that starts with an element; null for neither (and when the data cannot be read).</summary>
 		public static string? Text(IDataTransfer data)
 		{
+			// a drag of the application's own that the platform carries (the browser head, App.PageDrags) comes here as
+			// one from outside, its data not readable on its way: the head knows what it is
+			if (App.PageDrags is { Dragged: { } own })
+			{
+				return own;
+			}
 			try
 			{
 				if (data.Contains(ObjectsFormat))
 				{
 					return data.TryGetValue(ObjectsFormat);
 				}
-				return data.TryGetText() is { } text && text.TrimStart().StartsWith('<') ? text : null;
+				// a head to which a drop from outside comes without its data read the drop itself (the browser head,
+				// App.PageDrops): its text, which is there from the drop on, so such a drag shows no mark on its way
+				string? text = data.Formats.Count == 0 && App.PageDrops is { } page ? page.Text() : data.TryGetText();
+				return text != null && text.TrimStart().StartsWith('<') ? text : null;
 			}
 			catch (Exception ex) when (ex is ExternalException or InvalidOperationException)
 			{

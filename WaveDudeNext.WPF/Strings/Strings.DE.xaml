@@ -75,6 +75,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	<s:String x:Key="MenuViewUiZoom200">2x</s:String>
 	<s:String x:Key="MenuViewUiZoom250">2,5x</s:String>
 	<s:String x:Key="MenuViewUiZoom300">3x</s:String>
+	<s:String x:Key="MenuViewUiZoomBrowser">Den Zoom des Browsers verwenden: Strg+Plus, Strg+Minus, Strg+0</s:String>
 	<s:String x:Key="MenuViewLanguage">_Sprache</s:String>
 	<s:String x:Key="MenuViewSystemFont">S_ystemschrift verwenden</s:String>
 	<s:String x:Key="MenuViewResolution">Vorschau_auflösung</s:String>
@@ -132,8 +133,11 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	<s:String x:Key="AboutOff">aus</s:String>
 	<s:String x:Key="AboutOpenClDevices">OpenCL-Geräte</s:String>
 	<s:String x:Key="AboutOpenClMissing">OpenCL ist nicht installiert</s:String>
+	<s:String x:Key="AboutGpuSettingWebGpu">Einstellung GPU (WebGPU)</s:String>
+	<s:String x:Key="AboutWebGpuDevice">WebGPU-Gerät</s:String>
 	<s:String x:Key="AboutH264Encoders">H.264-Encoder</s:String>
 	<s:String x:Key="AboutMediaFoundationMissing">Media Foundation ist nicht verfügbar</s:String>
+	<s:String x:Key="AboutFfmpegMissing">ffmpeg ist nicht installiert</s:String>
 	<s:String x:Key="AboutNone">keine</s:String>
 	<s:String x:Key="AboutCopy">Systeminfo _kopieren</s:String>
 	<s:String x:Key="TipAboutCopy">Die Systemzeilen in die Zwischenablage kopieren, für einen Fehlerbericht</s:String>
@@ -276,7 +280,10 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	<s:String x:Key="ExportDialogTitleProbeCsv">Sondendaten exportieren</s:String>
 	<s:String x:Key="ExportDialogFilterCsv">CSV-Datei (*.csv)|*.csv</s:String>
 	<s:String x:Key="ExportFolderExistsFormat">Der Ordner {0} existiert und enthält Dateien. Ersetzen?</s:String>
+	<s:String x:Key="ExportNeedsFolder">Dieser Export schreibt mehrere Dateien, die einen Ordner brauchen. Den Ordner jetzt wählen?</s:String>
 	<s:String x:Key="ExportError">Der Export ist fehlgeschlagen.</s:String>
+	<s:String x:Key="ExportMp4NeedsFfmpeg">Der MP4-Export braucht das Programm ffmpeg, das auf diesem Computer nicht gefunden wurde. ffmpeg installieren (unter Linux das Paket dieses Namens) und erneut exportieren.</s:String>
+	<s:String x:Key="ExportMp4NeedsEncoder">Das ffmpeg auf diesem Computer hat keinen H.264-Encoder. Ein ffmpeg mit libx264 oder libopenh264 installieren und erneut exportieren.</s:String>
 	<s:String x:Key="ExportStatusFormat">Exportiere {0} / {1} Bilder</s:String>
 	<s:String x:Key="ExportStatusWaiting">Export: wartet auf den Lauf</s:String>
 	<s:String x:Key="StatusComputingFormat">Berechne Bild {0}</s:String>

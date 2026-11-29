@@ -44,8 +44,6 @@ public partial class MainView
 	/// <summary>The choices of Simulation > RAM cache size: automatic and 10 % to 100 % of the RAM as an upper bound (2026-10-15, the user's design).</summary>
 	public static int[] FrameMemoryOptions { get; } = [FrameMemory.Automatic, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 
-	private ManualWindow? _manual;
-
 	/// <summary>Where on the shown canvas a new item lands: its centre (2026-10-26, Jeroen's report).</summary>
 	private (int X, int Y) CanvasCentre => (Preview.CanvasWidth / 2, Preview.CanvasHeight / 2);
 
@@ -83,11 +81,13 @@ public partial class MainView
 			}
 		}, parameter => Selection.IsGroupable(Selection.Target(parameter)));
 		c.SelectAll = Command(_ => Selection.SelectAll(Document.Project), _ => Selection.Groupable(Document.Project).Any());
-		c.Cut = Command(_clipboard.Cut, _clipboard.CanCut);
-		c.Copy = Command(_clipboard.Copy, _clipboard.CanCopy);
-		c.Paste = Command(_clipboard.Paste, _clipboard.CanPaste);
+		// both wait for the clipboard's answer, which comes after the command has ended (CutAsync)
+		c.Cut = Command(parameter => Fire(CutAsync(parameter)), _clipboard.CanCut);
+		c.Copy = Command(parameter => Fire(_clipboard.CopyAsync(parameter)), _clipboard.CanCopy);
+		// offered without knowing where the clipboard cannot be asked between pastes (a browser)
+		c.Paste = Command(parameter => Fire(PasteAsync(parameter)), parameter => !_systemClipboard.AnswersQuestions || _clipboard.CanPaste(parameter));
 		c.Delete = Command(_items.Remove, _items.CanEdit);
-		c.ExportProbeCsv = Command(parameter => Fire(parameter is Probe probe ? Exporter.ExportProbeAsync(probe) : Task.CompletedTask), Exporter.CanExportProbe);
+		c.ExportProbeCsv = Command(parameter => Fire(parameter is Probe probe ? ExportProbeAsync(probe) : Task.CompletedTask), Exporter.CanExportProbe);
 		c.BrowseSceneImage = Command(_ => Fire(BrowseSceneImageAsync()));
 		c.SaveSceneImage = Command(_ => Fire(SaveSceneImageAsync()), _ => SceneImage.CanSave);
 		c.RemoveSceneImage = Command(_ => SceneImage.Remove(), _ => SceneImage.CanRemove);
@@ -126,20 +126,11 @@ public partial class MainView
 		c.Save = Command(_ => Fire(SaveAsync()));
 		c.SaveAs = Command(_ => Fire(SaveAsAsync()));
 		c.CloseProject = Command(_ => Fire(CloseProjectAsync()), _ => Document.Filename != null);
-		// Exit, About and the manual need a window: the desktop head's; the browser head has none (its dialogs are to come)
+		// Exit needs a window, the desktop head's; About and the manual are shown in a window of their own there, and
+		// over this view in the browser head, which has no windows
 		c.Exit = Command(_ => OwnerWindow?.Close());
-		c.About = Command(_ =>
-		{
-			if (OwnerWindow is { } owner)
-			{
-				Fire(new AboutWindow().ShowDialog(owner));
-			}
-			else
-			{
-				Logger.Info("About cannot be shown in this head yet");
-			}
-		});
-		c.Manual = Command(_ => ShowManual());
+		c.About = Command(_ => Fire(AboutView.Show(this)));
+		c.Manual = Command(_ => ManualView.Show(this));
 		// the settings menus, bound in the markup as the WPF head's are: each entry's command carries its value, the check
 		// marks follow the settings and the controllers through bindings (2026-11-11; the port had filled these menus in
 		// code and set their check marks by hand)
@@ -207,6 +198,51 @@ public partial class MainView
 	/// <summary>Starts a task from a command: an error the models did not expect reaches the UI thread's handler, as an exception in a handler did.</summary>
 	private static async void Fire(Task task) => await task;
 
+	/// <summary>
+	/// Edit > Cut: the items go once the clipboard holds them, and stay when it refused (2026-11-22; the model says
+	/// why). The command has ended by then, so the edit's end is told here.
+	/// </summary>
+	private async Task CutAsync(object? parameter)
+	{
+		if (await _clipboard.CutAsync(parameter))
+		{
+			OnEditFinished();
+		}
+	}
+
+	/// <summary>
+	/// Edit > Paste. Where the clipboard's changes are counted (Windows) the objects the questions have read are
+	/// pasted at once, inside the command. Elsewhere the clipboard is read first, at the paste itself (2026-11-21):
+	/// without a count nothing says that what a question read is still what the clipboard holds, and in a browser
+	/// no question may read at all, so there this is the one moment the clipboard is read, at the user's own key or
+	/// click, where a browser asks for its permission. The command has ended by the time the clipboard answers,
+	/// so the edit's end is told here. A paste that was offered without knowing and finds nothing says so.
+	/// </summary>
+	private async Task PasteAsync(object? parameter)
+	{
+		if (_systemClipboard.ChangeCount != 0)
+		{
+			_clipboard.Paste(parameter);
+			return;
+		}
+		if (!await _systemClipboard.ReadNowAsync(ProjectClipboard.Format))
+		{
+			if (!_systemClipboard.AnswersQuestions)
+			{
+				Logger.Warn("The browser did not let the page read the clipboard: nothing was pasted");
+			}
+			return;
+		}
+		if (_clipboard.Paste(parameter))
+		{
+			OnEditFinished();
+		}
+		else if (!_systemClipboard.AnswersQuestions)
+		{
+			Logger.Info("Nothing was pasted: the clipboard holds no objects of a project that fit here");
+		}
+	}
+
 	/// <summary>F5: the error of a run the user asked for is shown.</summary>
 	private async Task RunAsync()
 	{
@@ -232,17 +268,6 @@ public partial class MainView
 		{
 			RunHost.Stop();
 		}
-	}
-
-	private void ShowManual()
-	{
-		if (OwnerWindow is not { } owner)
-		{
-			Logger.Info("The manual cannot be shown in this head yet");
-			return;
-		}
-		_manual = ManualWindow.ShowOrActivate(owner);
-		_manual.Closed += (_, _) => _manual = null;
 	}
 
 	/// <summary>An export failed: the text of the key, with the error's words under it when there is one.</summary>

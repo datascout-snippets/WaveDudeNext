@@ -94,18 +94,12 @@ public static class AboutInfo
 	}
 
 	/// <summary>
-	/// LICENSE.md as Markdown, embedded by the project file under that name and rendered by
-	/// <see cref="MarkdownDocument"/> in the About window; a build without the resource gets one paragraph pointing at
-	/// gnu.org.
-	/// </summary>
-	public static string LicenseMarkdown() =>
-		MarkdownDocument.ReadEmbedded("LICENSE.md") ?? "LICENSE.md is not embedded in this build. See " + Gpl;
-
-	/// <summary>
 	/// The system facts as "label: value" lines, the labels looked up through <paramref name="label"/> (a string table
 	/// key to its text). <paramref name="gpuSetting"/> is the application's GPU switch. The OpenCL devices are enumerated
 	/// here; a missing OpenCL is reported as a line, never thrown. The eight lines: program, runtime, operating system,
-	/// processor, memory, the GPU setting, the OpenCL devices, the H.264 encoders.
+	/// processor, memory, the GPU setting, the OpenCL devices, the H.264 encoders. In a head with a GPU engine of its
+	/// own (<see cref="App.PlatformGpuDevice"/>) the last three are that engine's setting, its device and the head's
+	/// own H.264 encoder (<see cref="ExportFormats.PlatformH264"/>).
 	/// </summary>
 	public static string SystemReport(bool gpuSetting, Func<string, string> label)
 	{
@@ -116,6 +110,16 @@ public static class AboutInfo
 		Line("AboutOperatingSystem", $"{RuntimeInformation.OSDescription}, {RuntimeInformation.OSArchitecture}");
 		Line("AboutProcessor", $"{Environment.ProcessorCount} {label("AboutCores")}");
 		Line("AboutMemory", $"{FrameMemory.Gigabytes(FrameMemory.AvailableBytes())} {label("AboutMemoryFree")} {FrameMemory.Gigabytes(FrameMemory.PhysicalBytes())}");
+		if (App.PlatformGpuDevice is { } device)
+		{
+			// a head with a GPU engine of its own (the browser head, WebGPU): its switch and its device where a desktop
+			// names OpenCL's, and for H.264 the head's own encoder (the browser's), or that there is none
+			Line("AboutGpuSettingWebGpu", label(gpuSetting ? "AboutOn" : "AboutOff"));
+			string name = device();
+			Line("AboutWebGpuDevice", name.Length > 0 ? name : label("AboutNone"));
+			Line("AboutH264Encoders", ExportFormats.PlatformH264?.Description ?? label("AboutNone"));
+			return sb.ToString().TrimEnd();
+		}
 		Line("AboutGpuSetting", label(gpuSetting ? "AboutOn" : "AboutOff"));
 		Line("AboutOpenClDevices", Devices(label));
 		Line("AboutH264Encoders", Encoders(label));
@@ -137,10 +141,18 @@ public static class AboutInfo
 		}
 	}
 
-	/// <summary>The H.264 encoders Media Foundation offers, as the WPF head lists them; MP4 off Windows is a question of its own (the port piped to ffmpeg).</summary>
+	/// <summary>
+	/// What encodes H.264 here: on Windows the encoders Media Foundation offers, as the WPF head lists them; elsewhere
+	/// the system's ffmpeg with the encoder taken of it (2026-11-15), or that it is not installed, or that it has none.
+	/// </summary>
 	private static string Encoders(Func<string, string> label)
 	{
-		if (!OperatingSystem.IsWindows() || !Mp4Writer.IsAvailable())
+		if (!OperatingSystem.IsWindows())
+		{
+			FfmpegProbe ffmpeg = FfmpegH264Encoder.Probe();
+			return !ffmpeg.Found ? label("AboutFfmpegMissing") : ffmpeg.Encoder == null ? ffmpeg.Description + ": " + label("AboutNone") : ffmpeg.Description;
+		}
+		if (!Mp4Writer.IsAvailable())
 		{
 			return label("AboutMediaFoundationMissing");
 		}

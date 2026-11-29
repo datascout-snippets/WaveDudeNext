@@ -18,7 +18,7 @@ harnesses run.
   report the work as uncommitted. Never commit, push, reset, amend, stash, checkout, rebase or merge on your own.
   Enforced by `.claude/hooks/git-guard.ps1` (Windows PowerShell, since 2026-11-14; a quarter of a second or more a
   shell command for its start); a shell command whose text merely mentions git plus such a word is denied too. End
-  commit messages with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`. **Hooks are read once, at a
+  commit messages with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. **Hooks are read once, at a
   session's start**: a changed `.claude/settings.json` serves the next session, and the running one goes on calling
   what it read (seen that night: the old wording answered after the switch).
 - **No Python, anywhere, ever** (2026-11-14, the user's words: "I NEVER WANT TO SEE PYTHON AGAIN"; said twice that
@@ -71,8 +71,13 @@ harnesses run.
   never claims about him he has not made.
 - **Spelling**: British in the UI, except **"license"** everywhere (the GPL's own word). No talk of BOMs or line
   endings.
-- **Dependencies**: no package named after a person, no AGPL/GPL libraries, flag vibe-coded candidates; in-house
-  preferred (docking, encoders, colour picker are in-house). Microsoft packages are fine.
+- **Dependencies**: none is best (2026-11-15, the user's words: "I prefer not to include ANY dependencies"); in-house
+  preferred (docking, encoders, colour picker are in-house). **A GPL library poses no problem** (the same day, when
+  x264 came up for the MP4 export off Windows: the program is GPL-3.0-or-later itself; until then the rule read "no
+  AGPL/GPL libraries"); AGPL stays out, he spoke of the GPL alone. What the rule was made against, his words: "a
+  pane management/GUI library, which would be the foundation of all code in the apps": nothing the apps' code rests
+  on is a dependency; one piece at the edge, behind an interface, is weighed on its own. No package named after a
+  person, flag vibe-coded candidates. Microsoft packages are fine.
 - **WPF idioms**: commands not `_Click`, bindings not hand-pushed state, `DynamicResource` for every theme brush and
   string, `XmlSerializer` with sparse XML (attributes, repeated children, `[DefaultValue]`), Segoe UI 9 pt, the
   dnSpy look (its sources are GPL: look, do not copy). Inside a `DataTemplate` reference the string keys directly
@@ -96,7 +101,10 @@ harnesses run.
   plate 32 px thick without a rise (Jeroen's choices of 2026-11-08; off, 64 and 32 before): `Load` gives a file up to
   version 3 the old values where it names none (`OverlayInExportRead`, `ThicknessRead`, `CoatingRead`, set by the setters
   as `Scene.DampingEdgeRead` is), and it is saved as version 4 with them written out; `library_check` proves it. The
-  examples up to 24 and the harnesses' projects stay version 3, `figures.wdproj` and Examples 25 to 33 are 4. Clipboard fragments carry no version and
+  examples up to 24 and the harnesses' projects stay version 3, `figures.wdproj` and Examples 25 to 33 are 4; nine of the
+  first 24 are 4 as well since the user saved them again on 2026-11-15 (12, 13, 15, 16, 18, 19, 20, 22 and 23; in 12,
+  13, 15 and 18 the damping band inside the canvas became a rim of the same depth outside it, and in 18 and 26 a
+  probe's line was made upright). Clipboard fragments carry no version and
   read with today's defaults.
 - **C# style**: modern and concise, expression-bodied accessors, no `this.`, no `IDisposable` on interfaces,
   `out` not `ref`, tabs, Allman; `///` docs state threading, units and coordinate systems. `grep -E`, not `-P`.
@@ -154,6 +162,15 @@ harnesses run.
 
 - `dotnet build WaveDudeNext.sln` → 0 warnings. Harnesses use `WaveDudeNext.WPF\bin\Debug\net10.0-windows\WaveDudeNext.WPF.exe`,
   or the Avalonia head with `-Exe WaveDudeNext.App\bin\Debug\net10.0\WaveDudeNext.App.exe` (2026-11-11, every script takes it).
+  **Not the solution while the user's Start session serves the browser head** (port 5211; 2026-11-15, done once by
+  mistake): the solution build with the command-line SDK rewrites `WaveDudeNext.Browser\bin\Debug` and `obj` under
+  that session, with the command line's WebAssembly pack (10.0.12) where Visual Studio restores 10.0.15, so a reload
+  of his page finds other files than his host knows and his next Start mixes two toolsets. Then the projects are
+  built one by one (the library, the UI library, `WaveDudeNext.App`, `WaveDudeNext.WPF`). **When the browser head
+  itself must be built, that session's server is ended and the head is built in place** with Visual Studio's MSBuild
+  (`-restore`); **never in a copy of the tree in another directory** (2026-11-21, the user's words after a day of
+  builds in three copies under `%TEMP%`: "Just end the session/server then instead of fucking around in a different
+  directory to build"; until then this line had recommended the copy).
 - `dotnet run --project _tools/library_check -c Release` (`-- export`, `-- bench [w h]`, `-- bench-render [w h]`,
   `-- bench-export [w h]`); `powershell -ExecutionPolicy Bypass -File _tools/ui_check/<script>.ps1` (`-Trace`).
 - Publish: `dotnet publish WaveDudeNext.WPF/WaveDudeNext.WPF.csproj -p:PublishProfile=SingleFile` (framework-dependent;
@@ -176,10 +193,11 @@ harnesses run.
   the FSF's GPL-3.0 Markdown verbatim, nothing else (GitHub's detector rejects additions); the About dialog shows
   it as a document built by `Build/Documents.targets`, whose converter `Build/MarkdownToFlowDocument.cs` (an inline
   MSBuild task, C# 7.3 and netstandard2.0 for Visual Studio's MSBuild; excluded from the app's compile) makes MANUAL.md
-  the manual's document too.
+  the manual's document too, and since 2026-11-23 the Avalonia head's two documents (its `Dialect="Avalonia"`, see
+  Port, "The manual and the license are converted at build in the Avalonia head too").
 - **The Avalonia head has the same two profiles** (2026-11-11, the user's request, the first step towards the release
-  files he wants, six and no more: 2× WPF, 2× Avalonia for Windows, 1× Linux x64, 1× macOS universal; the Linux format
-  and the Mac's signing are open): `dotnet publish WaveDudeNext.App/WaveDudeNext.App.csproj -p:PublishProfile=SingleFile`
+  files he wants, six and no more: 2× WPF, 2× Avalonia for Windows, 1× Linux x64, 1× macOS universal; the Linux file
+  is an AppImage, his word of 2026-11-15, the Mac's signing is open): `dotnet publish WaveDudeNext.App/WaveDudeNext.App.csproj -p:PublishProfile=SingleFile`
   and `SingleFileBundled`, the WPF profiles' properties, into the App project's `bin\Publish` and `bin\PublishBundled` as
   `WaveDudeNext-<version>-avalonia.exe` (38.1 MB; needs the plain .NET Runtime, not the Desktop one) and
   `WaveDudeNext-<version>-avalonia-bundled.exe` (111 MB). The suffix was chosen without him, his to change: one property
@@ -217,7 +235,8 @@ ScratchRunner: one kept engine; "frame k of the project as it is now" from step 
 FramePresenter: CopyLayer -> 8-bit: FrameRenderer.RenderIndexed at the store's size, WPF scales; 16-bit: ScreenRenderer at
    the picture's size on screen -> the WriteableBitmap, copied on the pool between Lock/Unlock on the UI thread; only
    the newest request is rendered
-ExportJob (own STA thread): CopyLayer -> FrameRenderer -> outline -> probe boxes/markers -> sinks (PNG, JPEG, MPEG-1, AVI, MP4, MOV)
+ExportJob (own STA thread): CopyLayer (the run's FrameStore, or an ExportRun stepping its own engine, nothing stored)
+   -> FrameRenderer -> outline -> probe boxes/markers -> sinks (PNG, JPEG, MPEG-1, AVI, MP4, MOV)
 FrameStore: native memory up to the budget, the rest in a temp file (%LOCALAPPDATA%\WaveDudeNext\cache, DeleteOnClose)
    or, in the browser head, in the storage the browser manages for the page (FrameCache.Storage, an IFrameStorage)
 ```
@@ -279,13 +298,43 @@ FrameStore: native memory up to the budget, the rest in a temp file (%LOCALAPPDA
   detached inside it) and the Gaussian ones are bit for bit the same; 1, 18 and 23 (10/10, 10/20, 15/15) gain the outer
   halves, 1 to 2 % of a burst's energy. `library_check` proves the shape for six pairs of widths and 20/2 through both
   engines.
+  **Emitters that share a cell are applied one after the other on the card** (2026-11-19, a bug found by the tests for
+  the 0.1.4 release and fixed that day; in every version up to 0.1.3). The card applied all emitters in one launch of
+  `apply_object_sources`, each work item reading its cell and writing the soft source's blend back, so two emitters
+  on one cell raced and one drive was lost: Example 6 (a composite source with random positions, 225 emitters on 224
+  cells) gave a field that differed between two runs on the card, and from the CPU's, by up to 25 to 33 % of its
+  largest value, 15 % of the cells differing after 240 steps; Example 17 (121 emitters on 110 cells) repeated itself
+  on the card but lay 14 % off the CPU's. `GpuTables.Passes` orders the emitters into passes, no cell twice in a pass,
+  an emitter behind every earlier one of its cell, and `GpuWaveSimulator` launches the kernel once a pass over that
+  pass's range of the tables (a global work offset), so every cell gets its emitters in the list's order, the CPU
+  engine's. Nearly every project is one pass, launched as before. After it: Example 6 three runs bit for bit the same
+  and 0.05 % from the CPU's, Example 17 0.02 %; `library_check` proves the passes and a scene with three and two
+  emitters on a cell against the CPU in four runs. **The browser head's WebGPU engine applies them in the same
+  passes** (the same day, on the user's word after I had reported it as "not fixed": "fucking fix it buddy"):
+  `WebGpuWaveSimulator.SetEmitters` orders the table by `GpuTables.Passes` and hands the script the passes' ends;
+  `webgpu-engine.js` makes a uniform buffer and its bind groups a pass (the buffers written before a submit hold their
+  last values for all of it, so one buffer cannot serve two launches) and encodes a compute pass each, the kernel
+  taking its stretch of the table from `first` up to `n`. Proven in a headless Edge on a copy of the tree, a project
+  of two sources on one pixel with a point probe beside them, the probe's CSV of 200 steps against the CPU engine's
+  series: 37.9 % of the series' largest value apart before, 0.0005 % after (twice); an ordinary project (four emitters
+  on four cells, one pass) 0.0003 %.
 - **Frames vs steps**: frame k is the state after step `k × VisualizeEvery`.
 - **The engine choice is a user setting** (Simulation > Use the GPU, default on, CPU fallback logged).
 - **Frame store**: budget = the lesser of free physical memory and available commit (2026-10-19: Windows refuses an
   allocation at the commit limit first, and a run that filled the physical measure left no room for the preview's
   bitmap, which took the app down; a failed bitmap is now logged and the picture stays empty) minus 2 GB, capped by
   Simulation > RAM cache size (Auto or a share); the
-  outgoing run's frames count as reclaimed and the new store waits for their release. No memory mapping, no OS
+  outgoing run's frames count as reclaimed and the new store waits for their release: **what that run holds
+  (`FrameStore.HeldBytes`, the blocks made so far), not what it was planned to hold (`RamBytes`)** (2026-11-19, the
+  user's report while testing for 0.1.4, in every version since 2026-10-16, 0.1.3 included: a run stopped early, by
+  an edit or a quality change, was credited with its whole plan, so the run after it was reckoned to fit, no memory
+  warning came and no file was planned, and Windows paged. His session: Example 22 at 38,000 steps, an 8-bit run
+  planned at 27.5 GB cancelled at 0.6 GB by the switch to 16-bit, then the 16-bit run "19000 in memory (55.0 GB)"
+  twice without a question, the second stopped by him at 35 GB; the next session's warning named 39.4 GB of room.
+  Proven without a window by a run host with a warning that answers Cancel, on the assemblies before and after:
+  started without the warning at 39.2 GB of room, and asked with "need 55.0 GB, RAM cache 39.0 GB"; `library_check`
+  proves the held bytes of a store planned for 1000 frames with 10 written, of a full one and of a disposed one,
+  and the report's figures through the budget's arithmetic.) No memory mapping, no OS
   cache reliance (both wrote at disk speed). Disposed on the thread pool. Full HD, 2500 steps, both planes: 10.4 GB
   in 16-bit, half in 8-bit. The producer touches a fresh block's pages on up to four cores (2026-11-03: Windows zeroes
   pages at 5 GB/s for one thread, 1.7 ms a full-HD block, which had been the writer's clock); the writer's copy into the
@@ -304,9 +353,10 @@ FrameStore: native memory up to the budget, the rest in a temp file (%LOCALAPPDA
   so CPU and GPU store the same bytes (2026-10-19) and both previews start from one value (2026-10-23, the user's choice:
   rounding I to a half first had merged the darkest indices at a high brightness, 2e-8 at 30 coming out 0 instead of 1).
   Every export needs the 16-bit samples (2026-10-23, the user's choice, so a picture has every level of the gradient):
-  an 8-bit run, a reduced resolution or skipped frames make the export run the simulation again at full quality first.
-  Only an OpenEXR export of I makes a run that stores I itself (squaring √I back would lose a bit); as coded, that run is
-  then the one the preview shows until the next edit or run (undecided whether it should be a side run).
+  an 8-bit run, a reduced resolution or skipped frames make the export compute its frames itself, by an export run
+  (since 2026-11-15, see Export; until then a full-quality preview run was made first and took the preview's run's
+  place). An OpenEXR export of I needs I itself (squaring √I back would lose a bit): its export run captures I, and the
+  preview's run is not touched, which settles what had been undecided here.
 - **First start** (2026-10-31, the user's design): with no settings file, the three quality settings and the dithering are
   chosen once from the machine (`PreviewDefaults.TierOf` on `MachineFacts.Read`; `library_check` proves the table): 32 GB
   or more → 16-bit samples dithered to 16 bits; else any of under 16 GB, a cache drive with a seek penalty (`StorageDevice`:
@@ -478,7 +528,17 @@ FrameStore: native memory up to the budget, the rest in a temp file (%LOCALAPPDA
   toggles, Shift+click adds; a drag of the handle of one of several selected items, or the arrows on it, moves them all
   through `IMovable` with the delta limited so none leaves the canvas (the formation holds); Escape during a drag puts
   things back; Remove, Duplicate and Enabled act on the whole selection when their target is in it; the lever, grips
-  and point handles belong to the current item alone. Probe graph boxes follow their probe while attached, resize by a grip, keep their text
+  and point handles belong to the current item alone. **Every selected probe's graph box has the selection's outline**
+  (2026-11-20, the user's report on Example 22: a marquee over both probes, or two rows taken in the tree, and one
+  graph alone was yellow): the graph overlay had known the current item alone, in both heads, where the handle overlay
+  knows the selected list. `ProbeGraphOverlay.SelectedItems`, bound by the preview pane as the handle overlay's is
+  (`PreviewPane.xaml`; the App's pane binds it in code beside the accent brush), `IsSelected` (the current item or one
+  of the list) for the outline and the thumbs' mark, and `DrawOrder` for `DrawnBoxes`: unselected boxes, then the
+  selected ones, the current item's last, so its box is still the one in front. Proven in both heads on a desktop of
+  its own (see Harnesses), each overlay rendered into a bitmap for four selections and the outline's colour counted
+  along each box's edges: before, with both selected, the current probe's box alone (whichever was current); after,
+  both; one selected and none selected unchanged. The App's box thumbs are a private class (`BoxThumb`), read by
+  reflection in such a probe. Probe graph boxes follow their probe while attached, resize by a grip, keep their text
   size; an amplitude axis is symmetric about zero; an intensity graph's value axis can be logarithmic (2026-10-20,
   Jeroen's point 8: `Decades` below the fitted top, zeros on the bottom line, powers-of-ten ticks; the field stays linear).
 - **Undo and redo** (2026-10-22, the user's request, unlimited): `ProjectHistory` keeps one snapshot per step, the
@@ -660,7 +720,37 @@ FrameStore: native memory up to the budget, the rest in a temp file (%LOCALAPPDA
   frame). The colour picker's drag and the brightness box went the same way. **He stopped the measuring there**
   ("maybe don't overthink these things toooo much"): a report of this kind is measured once before and once after.
 - **Export**: field, intensity or both, a still of the shown frame, from the current run when fresh and full,
-  else a run is made first. **The Save dialog starts where the session's last export of its kind went** (2026-10-28,
+  else by a run of the export's own. **Preview runs and export runs** (2026-11-15, the user's design, for all three
+  heads: "a split into preview runs and export runs, where the latter don't store the whole sequence in RAM"; "It
+  shouldn't just switch quality settings to something that the machine might not be able to provide"). A preview run
+  (`SimulationRun`, `RunHost.StartAsync`, which lost its full-quality parameters) is the View menu's quality and
+  stores its sequence for playing and scrubbing. Where its store does not hold what an export needs (stale, none,
+  reduced, 8-bit, the wrong intensity form), the export steps the simulation itself: `Runs/ExportRun`, an
+  `IFrameSource` that hands the export job each frame as it is asked for, in rising order, on the job's render thread,
+  and keeps the engine, one snapshot and the probes' recordings, no frame. `ExportJob` reads a store or an export run
+  alike (`Frames`); the decorations take the spec and the traces (`IFrameDecorators.Create(project, spec, traces)`),
+  an export run's traces standing at the frame being painted, which is all a graph box ever read
+  (`ProbeGraphData.At`). A probe's CSV with no serving run is an export run of every step and no frame, on the pool,
+  cancelled by Esc. So an export needs no memory for a sequence, asks no memory warning, and leaves the preview's
+  run, stale or not, as it was; the automatic re-run follows it as before. **Kept**: a fresh, complete, full-quality
+  16-bit preview run is read from its store, no step computed twice (mine; "always an export run" is one line).
+  **Proven**: `library_check` (24 checks, the CPU engine and the RTX 2080: an export run's 14 frames bit for bit a
+  stored run's, both planes; the recordings value for value at every frame and at the end; the AVI and the OpenEXR of
+  a job fed by one byte for byte those of a job fed by the store, the decoration's probe value with them; LIBRARY OK);
+  `ExportCheck`, whose first export now leaves the preview without a run and which makes its preview run by F5 and
+  goes Home before the still: the Avalonia head 44 of 45, the WPF head every check in one of two runs (the first
+  ended at the still, taken at frame 99 after my F5, the harness's fault; in the second the File menu took no keys
+  for Export last with the app in the foreground), the foreground guard failing in all three with the user at the
+  machine; the browser head in a headless Edge: the tiny project's field as AVI by an export run on the WebGPU
+  engine (100 frames in 0.7 s, the file the size it had from a stored run), and one frame of a Full HD project at
+  full resolution while the preview is at half (6.6 s in the interpreted Debug build, the engine's 1.8 s with it).
+  **Not done**: the export run steps, captures, renders and queues on one thread, where a preview run overlaps the
+  capture with the next steps (not measured against it). **The file side of it, for a head whose files are not
+  paths**: every sink opens its file through `Export/ExportFiles.Create`, which a head can answer with a file of its
+  own that takes bytes at a position (`ExportFiles.Opener`, `IExportFile`), so the browser head writes an export
+  into the picked file as it is made and no file lies in the page's memory (see Port, "An export is written into
+  the picked file as it is made").
+  **The Save dialog starts where the session's last export of its kind went** (2026-10-28,
   Jeroen's report, the user's rule: the first export after a project is opened starts in the project's folder under the
   project's name as before, every one after it in the last one's folder; a run's export proposes the last name with the
   layer suffix swapped, a still and probe data their own names; per kind and per project file, kept in the user settings
@@ -669,7 +759,7 @@ FrameStore: native memory up to the budget, the rest in a temp file (%LOCALAPPDA
   **Export last** (Ctrl+E, File menu below Export, 2026-10-28, the user's request): the session's last run export again,
   the same layers, format and path, no dialog, an existing file or sequence folder replaced without a question; a still
   does not count; disabled until the first run export since the project was opened. Shortcuts (the user's choice, GIMP's
-  pair): Ctrl+Shift+E, I, B the field, the intensity, both; Ctrl+Shift+F, G the two frames. In the dialog's order (2026-10-19) H.264 MP4 via Media Foundation (the only
+  pair): Ctrl+Shift+E, I, B the field, the intensity, both; Ctrl+Shift+F, G the two frames. In the dialog's order (2026-10-19) H.264 MP4 via Media Foundation (off Windows through the system's ffmpeg and a container of ours since 2026-11-15, see Open items; the only
   Windows-bound library piece besides WIC JPEG, which has an in-house fallback), MPEG-1, OpenDML AVI, QuickTime
   MOV with the Animation codec or the PNG codec (2026-10-19, each sample a PNG, for a lossless hand-over to Resolve,
   Premiere and Final Cut; both share `.mov`, so the dialog's filter decides the format and the extension follows it,
@@ -884,7 +974,20 @@ and moved every antialiased edge by a few levels; the user's rule: ClearType in 
 order, the line probes, then the sources (axes and dots, cached), then the parts, the marquee and the labels: the figures
 with and without the cache differ on the dot rows alone, at most 53 levels at an antialiased edge, and the frame is
 14–21 ms with 6–8 at the bitmap. The dots' halo pen is frozen, since an unfrozen pen is cloned by every draw call. The
-probe graph overlay stays uncached: its drawing changes with the frame by design. **The sources' cache is renewed at
+probe graph overlay stays uncached: its drawing changes with the frame by design. **The outline under a handle's
+name is made once** (`SceneOverlay.LabelHalos`, 2026-11-20, the user's one finding of his pass by hand for 0.1.4: a
+slight stutter when a marquee was started with an item selected, the press clearing the selection): the labels'
+band had turned every name's text into a geometry at every redraw, about a millisecond a name, at every change of
+the selection, every mouse move of a marquee and every move of a dragged handle. Measured in the app on a desktop
+of its own (see Harnesses), Example 22 with a rectangle added, five names a picture: clearing the selection cost
+18–24 ms on the UI thread until the next picture was drawn, of which the tree 1, the properties pane's form going
+away 6–11, and the two handle overlays 10.3–12 whatever was selected (the graph overlays nothing); with the
+outlines kept by name, pixels per DIP and language and drawn under a translation, the overlays take 4.0–4.7 and
+the press 12–17, the form's going being the larger part now. The overlays' own drawing rendered into bitmaps,
+nothing selected and each of four kinds selected, both pictures: 0 bytes of 10 pictures differ between the two
+builds. The Avalonia head's overlay makes its outlines the same way (`label.BuildGeometry(origin)` in its
+`RenderLabels`) and was neither measured nor changed; nor was the export's `SourceMarkerPainter`, a label a frame.
+**The sources' cache is renewed at
 every source edit** (`RefreshSourcesCache`, 2026-11-08, Jeroen's report from his machine: after a mouse drag of Example 3's
 composite source its dots stayed put until another edit; the log showed the model moved and the scratch frame followed,
 and twenty keyboard moves could not repeat it, so the one thing the dots have that nothing else has, the bitmap cache,
@@ -947,7 +1050,7 @@ machine has), no Direct3D display path.
 
 ## Harnesses
 
-`library_check` (100+ checks: engines, store, renderer, half tables, screen path, schemes, probes, scratch, reduced preview, importer, export, parts, group move, the smoothed square's envelope, open edges, work groups on a prime grid, ranges, XOR gate, zone plate, gate port follower, history, clipboard, the project file's DTD, the first start's tiers, the engine's page-locked snapshots, scene replacement, the memory warning's store bytes, the painter's runs and the glowing edges' lanes byte for byte against pixel by pixel, the diffuser, the interference filter, the simple and the facetted grating, the Fresnel lens, the meta surfaces' fills, the detectors' statistics and a colour scheme's stops added at a position and moved past their neighbours).
+`library_check` (100+ checks: engines, store, renderer, half tables, screen path, schemes, probes, scratch, reduced preview, importer, export, parts, group move, the smoothed square's envelope, open edges, work groups on a prime grid, ranges, XOR gate, zone plate, gate port follower, history, clipboard, the project file's DTD, the first start's tiers, the engine's page-locked snapshots, scene replacement, the memory warning's store bytes, the painter's runs and the glowing edges' lanes byte for byte against pixel by pixel, the diffuser, the interference filter, the simple and the facetted grating, the Fresnel lens, the meta surfaces' fills, the detectors' statistics, a colour scheme's stops added at a position and moved past their neighbours, the H.264 stream splitter, the MP4 container and ffmpeg as the encoder, a head's own H.264 encoder in their place, every format's files written through a head's own files byte for byte those written to the disk, and the row operations' own loops, which serve in a browser, bit for bit the framework's).
 UI, all on `Common.ps1`, with their check counts: `PreviewCheck` 43, `RunCheck` 71, `LanguageCheck` 11,
 `ProbeGraphCheck` 39, `ImportCheck` 10, `ExportCheck` 44, `PreviewQualityCheck` 35, `SceneImageCheck` 8,
 `ColorPickerCheck` 13, `KeyboardCheck` 13, `AboutCheck` 18, `SelectionCheck` 10. Test projects `tiny*.wdproj` sit beside them. The
@@ -1005,6 +1108,24 @@ with Space, 43 of 43. Known flake: a second app start in one
 script sometimes comes up active; only the foreground guard fails then. UI Automation files an owned dialog (the message
 window, the memory warning) under its owner, not among the root's children: find its content below the main window and
 walk up to the Window element for its handle (2026-11-03, half an hour lost to a root search).
+**The app on a desktop of its own, which nobody sees** (2026-11-20, after the user's "stop putting windows in the
+front … stop stealing the focus"): a probe that needs the running WPF app and neither UI Automation nor a capture of
+the window starts it with `CreateProcess` on a desktop made by `CreateDesktop` (`STARTUPINFO.lpDesktop`
+"WinSta0\<name>", closed afterwards), with a .NET startup hook inside (`DOTNET_STARTUP_HOOKS`, as the in-app drag
+probe). Nothing shows on his screen and the foreground stays his (Outlook before and after, read from
+`GetForegroundWindow`). The app starts, lays out and draws there as usual (window 1772 × 1459, visible, the GPU
+engine, exit 0); the hook times on the UI thread with a stopwatch (`window.UpdateLayout()` for the layout,
+`Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded)` for the render that follows, `ContextIdle` for idle),
+clears a binding with `BindingOperations.ClearBinding` to time one pane alone, and renders a control into a
+`RenderTargetBitmap` for a pixel comparison of two builds. The settings file is copied before and put back after,
+as around a harness. **Seen there and not understood**: a few measurements in which the step after the layout took
+145 ms (three times, to the millisecond alike) or 517 ms (once) instead of 2; a desktop that is never shown has no
+composition, so it may be that desktop's. Not tried there: the keyboard harnesses (UI Automation sees only its own
+desktop, so the script would have to run there too, and PrintWindow needs the composition). **The Avalonia head
+runs there the same way** (2026-11-20, at its first try): the hook a `net10.0` library against the App's assemblies,
+waiting for the lifetime's main window before it touches the dispatcher, the project opened through
+`MainWindow.View.Document`, a control rendered with Avalonia's `RenderTargetBitmap` and saved as a PNG, the lifetime's
+`Shutdown()` at the end (exit 0).
 **Manual figures** (2026-10-27): `Screenshots.ps1` on `Common.ps1` writes `Assets/*.svg` (the PNG inlined, numbered
 badges at UI Automation rectangles), `Assets/Legend.md` (what each number marks) and `Assets/main-window.png` (the
 window without badges, the README's picture, 2026-10-30): the window, the menus, the tree,
@@ -1042,6 +1163,53 @@ bitmap WPF scales) and writes the SVG with its size in CSS pixels over a view bo
 manual's converter (`SvgReader`, a uniform view-box scale) and browsers draw at the 100 % size; the PNGs declare their
 density. The window must fit the monitor (nothing off it is composed): at 2 the 1314 × 1126 window would be 2252 px
 tall, more than the 4K monitor; 1.25 and 1.5 fit, the properties session's 1400 too.
+**README animations** (2026-11-14, the user's request: animated WebP candidates of the examples he calls interesting,
+3, 12, 13, 15, 16, 18, 19, 20, 22, 23, 26, 27, 28, 30 and 31, field and intensity, to choose from for the README):
+**`_tools/animation_render`**, a console project of its own (`AnimationRender.csproj`, not in the solution, as
+`library_check`; his choice of three: a mode of `library_check`, which cannot draw the graph boxes, a start-up switch
+of the app, or this) with `ExampleAnimations.ps1` beside it. The console renders one project without a window: what
+File > Export > Export both writes, from the same pieces (`Project.Load`, the scene image through `WpfImageDecoder`,
+`PartPainter.Paint`, `RunSpec.Create` at `PreviewQuality.Full` with the intensity, `FrameStore` and `SimulationRun`
+without a context, the targets as `Exporter.StartAsync` makes them, `ColorSchemeCatalog.LutFor`, `GlowingEdges`,
+`WpfFrameDecorators` for the graph boxes and markers; it references the library, the UI library and the WPF head, a
+WinExe, for its painters), with `FfmpegSink`, an `IFrameSink` whose frames go into an ffmpeg process's standard input
+as they are (`rawvideo`, `bgr0`: the alpha byte means nothing), **no master file and no codec between the rendered
+pixels and ffmpeg's scaler** (his choice of two, over QuickTime with the PNG codec, which he had named the best
+master: "H.264 … reduces the quality right off the bat"); ffmpeg picks the frames of the animation's rate (`fps`),
+scales with Lanczos and writes looping lossy WebP frames. `--last-frame` ends the animation at a timeline frame and
+**the run is only as long as the animation** (`Simulation.Steps` shortened before the spec is made), so a graph whose
+step axis spans the whole run spans the animation, where the app's export of a range would show the whole run's axis;
+mine, said to him. The frames stay in memory; a run that does not fit `FrameMemory.Budget` is refused (exit code 3)
+unless `--allow-disk-cache`. The script holds **the cut-off frame of each example** (his request: "some examples just
+keep going and going and nothing interesting happening anymore"): the `$cutOffs` table at its top, the timeline's
+frame number, the last frame kept, 0 for the whole export range, all 0 until he fills them in; `-CutOff <frame>`
+stands in for the table to try one; `-Width` 480, `-Fps` 15, `-Speed` 2 (his word after the first full set: "a global
+speed-up factor, set it to 2"; the frames given to ffmpeg are played at the project's video frame rate times it, so
+half the frames and half the time), `-Quality` 75, `-Out` (default `%TEMP%\WaveDudeNext\ExampleAnimations`); it
+builds the console, runs it per example below normal priority and writes `index.html`, which lists every animation in
+the folder with the facts read from its chunks. **The console's build writes the WPF head's `bin\Release` too**, the
+head being a reference: with the Release app open it fails (MSB3021, the app holding `WaveDudeNext.UI.dll`), and
+then he is told and closes the app. An artifacts path of the tool's own, which I built into the script for that the
+first time it happened, he had taken out again ("revert that stupid change. The only problem is you not telling me
+when you want me to release something, we don't have to promote that to a change every time it happens"). Proven: Example 26 to
+frame 600 in 13 s (run 0.9 s, 1.7 GB of frames in memory, frames 11 s), 150 frames, 10.0 s, 1.4 and 1.0 MB, a frame
+of each looked at: the colours, the outline, the probe's markers and its graph box as in the app's export, no alpha
+chunk; Examples 26 and 18 to frame 400 through the script, 10 and 5 s. **The fifteen at their full length**, in the
+background while he worked: 12.8 minutes, no problem, 30 animations, 118 MB (the largest Example 16's, 75 s, 11.5 and
+14.9 MB; the smallest Example 19's, 0.9 and 0.8 MB), up to 23.2 GB of frames in memory at a time, which left him 10 GB
+free meanwhile, nothing in the frame cache; a frame of Example 16's field and of Example 31's intensity looked at
+(the project's own colour scheme, the line probe, the two detectors' graph boxes). **What came before, each thrown out by him the
+same night**: a render stage on the keyboard harness, a session of the app per example ("The whole instrumentation
+through the GUI app is bogus", "launching the main window in my face"; it had worked, 42 s for Example 26, and had
+taken his keyboard focus at a start); H.264 masters (his "full uncompressed quality" was my wording's fault: "runs of
+up to 25 GB", "masters 258 MB", without saying which is memory); and an environment hook `WAVEDUDE_EXPORT_FORMAT` for
+the PNG codec through the scripted export path, built and taken out again within the hour. Measured on the way: the
+app's PNG-codec MOV is 313 KB a field frame and 398 KB an intensity frame for Example 26 (H.264: 91 and 22 KB), and
+this ffmpeg reads it. The ffmpeg on this machine's path is the 2018 build in ImageMagick's folder (a GPL build, used
+as a tool): its `webp` muxer makes the animation from plain `libwebp` frames; its `setpts` filter left the frame
+count alone, so a speed is the input's frame rate. PowerShell: a byte shifted stays a byte (`[int]` first); an
+ordered dictionary indexed with an int takes it for a position; and `powershell -File` hands `-Examples 26,18` over
+as one word, which as `[int[]]` read 2618, so the parameter is text.
 
 ## Port (macOS and Linux through Avalonia)
 
@@ -2013,7 +2181,7 @@ element into the page itself made the agent start in every one of five loads, wi
 from one load to the next, on the threaded runtime, why is not known, and the fix is that the agent is not
 there: after it, with the script in the page, "hot reload agent not initialised" and the start as ever. **His
 error itself was not reproduced.** An edit while the page runs needs a build and a reload now; his to turn back
-with the one property. **Open, found with it: about one load in five never starts, without a word** (the same
+with the one property. **Found with it, and its cause found on 2026-11-21 ("The start that never came", below): about one load in five never starts, without a word** (the same
 probe, the page loaded again every twelve seconds in one headless tab: loads 9 and 10 of 10 before the change,
 load 3 of 3 after it, one of four that afternoon): the runtime prints its own line about an option and then
 nothing, not even `Main`'s first line, the page does not say "could not start", and the load after it gets
@@ -2331,7 +2499,7 @@ gives memory back (`MORECORE_CANNOT_TRIM`; `framearena.c`'s note said otherwise 
 memory reach the break before it answers, a request for nothing included, so with the break at the ceiling the first
 allocation the heap cannot serve grows the memory to its 4 GB at once: a memory at its ceiling does not say the frames
 filled it. `emscripten_resize_heap` refuses a memory that is as long already, so `wavedude_commit` looks at the size
-again after a refusal. **Open: the runtime stops now and then in long runs** (Example 7 at full resolution, 5000 frames,
+again after a refusal. **Open, and its cause found on 2026-11-21 ("The runtime that stopped in long runs", below): the runtime stops now and then in long runs** (Example 7 at full resolution, 5000 frames,
 40 s), on a dead object: `sgen-marksweep.c:328` on a run's thread 0.1 s after the run's start (twice timed),
 `class-accessors.c:90` on the UI thread in Avalonia's text shaping for the timeline 15 s into a run (once, the one stack
 kept). 6 of 17 full-length runs without a click in the Simulation menu, 0 of 15 with the RAM cache set there to 10, 20 or
@@ -2475,7 +2643,683 @@ its own: the first visit two loads, the second through the worker with the embed
 the WebGPU engine; a second visit one load, 3.6 s; the frame cache's worker answering; the interface whole in a
 capture. Not seen there: a run, another browser. The build was of the working tree, 120 paths ahead of the pushed
 history. **Still to do for the site, each the user's word**: a workflow in place of the hand copy; a visible link
-to the source and the license, About doing nothing in this head.
+to the source and the license, About doing nothing in this head (it shows since 2026-11-15, with the license and the
+credits; it has no link to the repository in either head).
+**The dialogs are views, and the browser head shows them over the main view** (2026-11-15, the user's design: "the
+XAML from Avalonia.App should be re-usable, if necessary split into a window and a control inside the window"; uncommitted).
+Each of the four dialogs is a `UserControl` with the markup and the logic it had as a window, `MessageView`,
+`MemoryWarningView` (`Dialogs/`), `AboutView`, `ManualView` (`Help/`), an `IDialogView` (`CloseRequested`, `Opened()`,
+`FrameKeyDown(e)`); its window (`MessageWindow` and so on, the ids the harnesses know) is the view under a title bar,
+a few lines that pass the keys on and close when the view asks, and keeps its own sizes. `DialogFrame`, attached
+properties on a view's root, names the title (the windows bind theirs to it) and the size the view has where the frame
+is not a window. Each view's static `Show(anchor, …)` picks the frame: the window where the anchor is in one,
+else `DialogOverlay`, a panel the main view's markup holds above its content, with a `DialogOverlayFrame` (a veil, an
+accent outline, a title strip in the active pane's colours with a close button) per open dialog, the newest in front.
+**Modal there by three things**: the content's `IsEnabled` is bound to `!IsOpen` (so no access key or pointer reaches
+it; it looks disabled under the veil, mine, his to change), the view's key bindings leave the top level while a dialog
+is open (Avalonia tries them before the focused control sees a key, `KeyboardDevice.ProcessRawEvent`, read at 12.1.5:
+Esc is Stop's), and Tab cycles in the frame; the focus goes back where it was. A view as high as its content scrolls
+in the frame where the page is lower (About at 1000 × 520); the manual, which names a height, shrinks with the page.
+**Project files open from their contents** (his word: "only loading .wdproj files"): a browser's picker hands a page a
+name and bytes, no path, so `MainView.OpenPickedAsync` copies the stream (it reads only asynchronously) and
+`ProjectDocument.TryOpen(byte[], name)` makes it the open project, unsaved, the file's name suggested, as an example
+is (`OpenedKind.ProjectContents`). **The browser's Open dialog offers the project type alone** (the same day, his
+report that it showed "All files (*.*)" and nothing else): Avalonia's browser picker hands the browser only the file
+types that name a MIME type and offers the browser's own all-files entry when none is left
+(`BrowserStorageProvider.ConvertFileTypes`, read at 12.1.5), and the string table's four entries name none.
+`MainView.OpenFileTypes()` gives the browser the projects' entry with `ProjectDocument.MimeType`, a private media
+type written into no file; the desktop's list is unchanged.
+**Save and the exports write in the browser, through the picked file** (the same night, his word after I had put a
+status line "Files cannot be written in the browser version yet" in their place and offered to adjust the Open
+dialog's entry "if" it looked wrong: "you offer this garbage", "Just make the dialogs work"; **no notice in a
+working feature's place, and no "say so and I'll fix it": find out and fix**). `Platform/PickedFiles` is the one
+helper of every picker in the App: the file types from the string tables' filters, which in a browser name a media
+type each and lose the pattern in their names (Chromium takes every asterisk out of a type's description,
+`FormatFilterForExtensions` with `keep_extension_visible`, and Windows then appends the pattern itself: "Projects
+(.wdproj) (*.wdproj)"), and reading and writing a picked file that has no path. Save As writes the project's bytes
+(`ProjectDocument.TryGetContents`, then `ContentsSaved(name)`) and File > Save writes into the same picked file
+again (`MainView._projectFile`, also set by Open). An export is given a path in the runtime's temporary file system
+(`AvaloniaExportDialogs`), and when it has ended `DeliverAsync` copies what lies there into the picked file; an
+export of several files (both layers, an image sequence) asks for a folder as well, through a question in between
+(`ExportNeedsFolder`, new in the four tables: a browser opens a second picker only on a click), and writes them there
+as a desktop lays them out. MP4 was not offered there (no encoder; since 2026-11-22 it is, where the browser has
+one, see "The round of ten"); the format chosen last goes first, the browser's
+dialog starting on its first type. The scene image's two buttons and the colour scheme picker's file entry go the
+same ways (written, not run). **Avalonia.Browser 12.1.5 cannot write a file on the threaded runtime**: its
+`StreamHelper.write` copies .NET's view of the bytes into an array and then hands the stream the view (`s = t`),
+which the browser refuses with a TypeError; `main.js` wraps `FileSystemWritableFileStream.prototype.write` to copy
+such a view itself, and `PickedFiles` writes whole arrays alone, the wrapper not being told a part's bounds. A fault
+worth reporting upstream (his to write). **A letter that answers a dialog was typed into the text box under it**
+(Y for Yes made a source "yySource 2"): the key's text arrives after the dialog has closed, so the overlay gives the
+focus back at the dispatcher's Background priority, when that input has passed. **Proven** in a headless Edge on a
+copy of the working tree built under `%TEMP%` (his Start session was serving the repository's Debug output, which was
+not rebuilt under it), the browser's native pickers replaced by stand-ins that record their options and answer with
+real handles of the page's own storage, so everything after the pick is the browser's own: Open; Save As (24 KB of
+XML) and Save without a dialog; the field as AVI (0.9 MB, "RIFF…AVI"); both layers into the folder; a PNG sequence,
+100 files in a folder of its own; one frame as PNG; a probe's CSV; the real picker asked with the same options
+answers "the user aborted", not a TypeError; `ExportCheck` 44 of 44 on the desktop head. **Not seen**: the native
+dialogs themselves (what the type entries read on screen), the compiled build.
+**An export is written into the picked file as it is made** (2026-11-15/16, the user's word when I had listed "the
+written file still sits in the page's memory, so a long uncompressed video does not fit yet" as a thing not done:
+"but that is part of the reason for this change. The browser is always space-constrained. Even 3+20GB might not be
+enough, and we don't actually need it to fit the whole video at full quality"; the temporary file system of the
+paragraph above is the page's memory, in the program's lower 1 GB). The library: every sink opens its file through
+`Export/ExportFiles.Create(path)` (the AVI, QuickTime, MPEG-1 and encoder-fed MP4 writers, the image sequences, the
+stills, OpenEXR; not Media Foundation's writer, which is given a path, nor a probe's CSV), and a head sets
+`ExportFiles.Opener` once, as it sets its GPU engine and its frame storage: for a path it answers an `IExportFile`
+(`Write(position, bytes)`, always a whole array, the caller waiting until it is taken; `SetLength`; `Close`) or null
+for the file at the path, which is all a desktop ever gets. Over a head's file the library's `ExportFileStream`
+gathers what a sink writes in a row into pieces of 4 MB (the shared array pool's buffers, so a sequence of thousands
+of files makes no buffer each) and hands a piece over when it is full, when a write goes elsewhere (the video
+writers go back to their headers and indexes), at a flush and at the end. The App: `AvaloniaExportDialogs` is the
+opener. The path it gave the model for a pick without a path stands for the picked file, or for the folder picked
+for several files, in which each file is made when it is opened, a sequence's in a folder of its own;
+`PickedExportFile` seeks to each piece's place and writes it through the platform's stream on the UI thread, the
+export's thread waiting for the browser to have taken it, and awaits the stream's close, with which the browser
+puts the file in its place. So no more than the piece in hand is in memory. On the UI thread the opener answers
+null, since nothing can wait for that thread there: a probe's CSV, written there by `ProbeCsv` and small, is a file
+at the temporary path and is handed over afterwards by `DeliverAsync`, which has nothing else left to do.
+**`IExportDialogs.Shown(path)`** (the path itself by default, so the WPF head has no line for it) is how the
+exporter names an output in the lines that reach the status bar: "Exported 50 frames to one.avi", "to FOLDER/seq",
+where the temporary path had stood in the browser. **Proven**: `library_check` (LIBRARY OK, 862: the stream against
+a stream in memory over 400 writes, patches, seeks beyond the end and cuts, 24.9 MB, no piece over 4 MB; and AVI,
+QuickTime with both codecs, MPEG-1, the PNG, JPEG and OpenEXR sequences and two stills, twelve frames of 640 × 480
+with noise in them, through a head's files byte for byte the files on the disk, nothing at the path);
+`ExportCheck` on the Avalonia desktop head 45 of 45, its log clean; and the browser head (Debug, interpreted, a
+headless Edge 157, the WebGPU engine, the pickers' stand-ins as above, each file brought out of the browser and
+read by ffmpeg): an AVI of 640 × 360 (27.6 MB in 9 pieces, 40 frames decoded), both layers as QuickTime into the
+folder (50 frames each decoded), a PNG sequence of 50 files in `FOLDER/seq` (a frame looked at, the probe's graph
+box in it), a still, Export last into the same picked file a second time (11.0 MB in 5 pieces each time), a
+probe's CSV by the hand-over; and **a Full HD AVI of 720 frames, 4,478,991,140 bytes, more than the program's
+whole 4 GB**: 1082 pieces in 498.5 s (the interpreted build's rendering; 20.2 s of it waiting for the browser's
+file), the renderer process's working set flat at 716 to 723 MB while the file grew at 8.5 MB a second on the disk,
+the program's memory 1008 MB before and after, ffmpeg reading 720 frames from it and a frame from behind the 4 GB
+mark as a picture of the field. **Not seen**: the compiled build, another browser, a real picked file outside the
+browser's own storage (the stand-ins' handles are of the same kind), a write the browser refuses in mid-export (a
+full disk; it would fail the export as a file's error does), a cancelled export there. **Left as it is**: in the
+browser `Settings.LastExportFolder` takes the temporary folder of the last pick, a path that means nothing there
+(the hints per project need a project file's path and store nothing). **Seen on the way, the silent start again**
+(postponed by him): the first load for the large run never reached "ready" in two minutes and the page answered the
+debugging port no more; four minutes in, its renderer process was using one whole core (one sample of 4 s), which
+is new to know of that hang; the browser restarted, the next load came up.
+**Proven**: the desktop head by `AboutCheck` (18 of 18) and a keyboard probe (19 of 19: the error box of a file
+that is no project, the save question's focus, Tab cycle, Esc and the letter D, the manual by F1, once only, Esc); the
+browser head (Debug, a headless Edge 157 on a port of its own, clicks and single keys through the debugging port,
+screenshots): About with the license document and a link, which opens a new tab; the manual; the save question (Save
+says it cannot write, D discards); the error box of an unreadable picked file; the memory warning at a RAM cache of
+10 %, Run applying Auto and the run completing; File > Open of `tiny.wdproj`. **Not seen**: the browser's own
+picker (`showOpenFilePicker` cannot be driven: the probe took it away before Avalonia's storage script loaded, which
+then uses a file input the debugging port can answer), the compiled build, two dialogs at once, another browser.
+**Found on the way, each open then** (1, 2, 3 and 5 mended on 2026-11-21, see "The browser head's open faults"
+below): (1) **a drop from outside the page arrives empty in this head**, a file's as much
+as an object's from another tab (his remark that drag and drop between browser sessions is missing):
+Avalonia.Browser's script hands .NET the browser's live `DataTransferItem`s, which the browser empties when the
+event's handlers have returned, and on the threaded runtime .NET reads them later (the page's own drop event had
+the file, `OnDrop` no format); the status bar says so and names File > Open. A script of ours that reads the drop
+during the event would mend it, not built. (2) **The same lateness makes a key's default unpreventable**
+(`OnKeyDown(…).then(… preventDefault())` in that script): every Tab moves the browser's own focus off the
+application's element (the key-up lands on `BODY`) and later keys never arrive, with or without a dialog; F1 opens
+the manual and Edge's own help in a new tab. (3) .NET's own error texts are resource keys in the browser build
+("XmlSerializeErrorDetails, 1, 1" in the error box; `UseSystemResourceKeys`). (4) The manual took 8.8 s to render in
+the interpreted Debug build. (5) About's system report speaks of OpenCL there. **Harness notes**: a tab the
+application or the browser opened becomes the debugging port's first page, so the driver attaches to the page by its
+address; `Runtime.enable` replays the console of the page before a navigation; the viewport override ends with the
+session; a menu is walked by clicks there, the key walk being unreliable for the reason above. **An Avalonia window
+that was never activated takes no posted keys once a modal dialog has closed** (the committed build the same): a
+probe gives each such flow a session of its own.
+**The page shows a loading mark until the program has drawn** (2026-11-20, the user's request: "just an empty grey
+screen" for the seconds the runtime and the program take). `index.html` holds it, the element `loading` inside `out`:
+the app's own spinner (the `SpinnerGeometry` path as an inline SVG, turning once a second by CSS) over the product's
+name, on the window's background, dark or light by the desktop's scheme (`prefers-color-scheme`, which is what the
+default theme, System, comes up in; a fixed theme chosen in the View menu is not followed, no script reading the
+settings before the program does). It goes when the program's first picture is on the screen: `App.Shown`, a hook the
+browser head sets as it sets `Stopped`, called after the single view's `Loaded` once the compositor's batch asked
+for there is `Rendered`; the head posts `globalThis.waveDudeStarted` (`main.js`, three lines). A failed start's
+message replaces the mark (and takes the page's colours: it had been #f1f1f1 whatever the background), the crash
+notice takes it away. **Avalonia's own splash was tried first and measured**: an element of the class
+`avalonia-splash` in the host is given `splash-close` at the top level's first animation frame (`AvaloniaView`, read
+at 12.1.5), which comes before the view's first layout: in the Debug build the mark went at 7.4 s and the first
+picture came at 9.5 s, the page empty between. With the hook the mark is in every capture, one each tenth of a
+second, up to the one before the first picture; seen dark and light. Not seen: the compiled build, a first visit
+through the service worker (the mark is the page's markup, so both loads have it), and the start that never comes,
+in which the mark now turns for ever (the open hang).
+**View > UI zoom says in a browser that the zoom is the browser's** (the same day, the user's report that the entry
+did nothing there, and his rule: no menu entry without a function unless it says where the function is).
+`WindowZoom` scales windows, and a page has none. The eight factors are bound to `!IsInBrowser`
+(`MainView.IsInBrowser`), and one greyed entry is shown in their place there, `MenuViewUiZoomBrowser` in the four
+tables ("Use the browser's zoom: Ctrl+Plus, Ctrl+Minus, Ctrl+0"), last in the list so the desktop's entries keep
+their places; the form is mine, his to change. **That the browser's zoom scales the view was checked with the real
+zoom**: the profile's zoom for the host at 150 % (`partition.per_host_zoom_levels.x.localhost.zoom_level`, the
+factor's logarithm to the base 1.2, in the profile's `Default\Preferences`, written while the browser is closed):
+`devicePixelRatio` 1.5, the canvas 1376 × 808 pixels shown at 917 × 539, "Display scale 150 %", sharp in the
+capture. Seen in the page: the submenu with the one entry (before it moved to the list's end); on the desktop head,
+on a desktop of its own: nine entries, the eight factors shown, the notice hidden. **Harness notes**: the debugging
+port's `Emulation.setDeviceMetricsOverride` with a scale factor is no zoom for this head (the canvas kept the CSS
+size as its pixel size and was stretched: Avalonia sizes it by the resize observer's device-pixel box, which the
+emulation leaves as it was); Ctrl+Plus sent with `Input.dispatchKeyEvent` does not zoom a headless browser;
+`--window-size` did nothing beside `--headless=new` (500 × 320), `Browser.setWindowBounds` sets it; the session's
+viewport override ends with the session; **the SDK's host reads its list of files at its start**, so after a
+rebuild it answers "download … failed" for the new fingerprints until it is started again, which is what a rebuild
+under his Start session does to his page. And `sed -i` in Git Bash wrote the markup file with other line ends
+(put back byte for byte): files are edited with the Edit tool.
+**The browser head's open faults** (2026-11-20/21, the user's word: "fix the fucking open faults"; an hour and a half,
+at which he asked what was taking so long: a status after each fault, unasked, is owed on a round like this).
+**Keys**: while the application has the keyboard, the browser's own answer to a key is held back as the key
+arrives, by a capturing `keydown` listener in `main.js` (Avalonia's script holds it back only when .NET has answered,
+`OnKeyDown(…).then(… preventDefault())` in its `input.ts` at 12.1.5, which on the threaded runtime is too late: Tab
+moved the browser's focus off the application's element and no key arrived any more, F1 opened the browser's help
+too, F5 loaded the page again, F6, F7 and F10 went to the browser's toolbar, Ctrl+S saved the page). Left to the
+browser: a character typed (no Ctrl, Alt or command key; AltGr's; dead keys and input methods), F11, F12, the zoom
+keys Ctrl with plus, minus and 0, Ctrl+R and Ctrl+F5, and Ctrl+V where the browser has no clipboard API to read
+with (written, not run). The application's element takes the focus when the loading mark goes, so a key before
+the first click is the application's. Seen in the page by a listener at the event's end: Tab, Shift+Tab, F1, F10,
+Escape, F5, Ctrl+Z, Ctrl+Shift+I held; F11, Ctrl+=, Ctrl+0 and "a" the browser's; F5 alone ran the default project
+to "Run Completed" with the page not loaded again; "a", "b", Backspace, "c" and AltGr's "@" typed into the
+Description box read "ac@". **Drops**: `wwwroot/page-drop.js` takes a drop's text and files in the window's
+capturing phase, while the browser still has them, and `IPageDrops` (`App.PageDrops`, the browser head's
+`PageDrops`) hands them to the three drop targets when Avalonia's drop arrives with no format: the view opens the
+first file from its contents (`OpenContentsAsync`, the picked files' way), the pictures and the tree take the text
+as dragged objects. A drag from outside shows no mark on its way (a browser gives a page the data at the drop
+alone). Seen: `tiny_probes.wdproj` dropped and opened, a source's XML dropped on the field picture and placed at
+the drop's pixel (the debugging port's `Input.dispatchDragEvent` with `files` or a `text/plain` item). **A file
+dialog the browser refuses no longer ends the program**: found on the way, when Export intensity reached the
+program after the manual had taken eight seconds to lay out: "Must be handling a user gesture to show a file
+picker", unhandled, the page's notice. Every picker goes through `PickedFiles.OpenAsync`, `SaveAsync` and
+`FolderAsync` now, which log the refusal as a warning and answer as a dialog closed without a choice. **About**
+names the WebGPU setting and device there (`App.PlatformGpuDevice`, two strings in the four tables) and no H.264
+line; **the framework's error messages** are kept (`UseSystemResourceKeys` false; not seen in a page).
+**The start that never came**: the main thread waited for a lock of its own. emscripten 3.1.56's queue of calls
+between threads (`proxying.c`, in the SDK's pack) holds its lock while `do_proxy` makes a target thread's task
+queue, which allocates; on the main thread a taken allocator lock is waited for in a loop that carries out the
+thread's own queued calls, and `emscripten_proxy_execute_queue` takes the queue's lock first. Read off a sampling
+profile: `futex_wait_main_browser_thread` under `emscripten_proxy_execute_queue` under `dlmalloc` under
+`get_or_add_tasks_for_thread` under `do_proxy`, the call the runtime's own first one to its managed thread
+(`mono_wasm_invoke_jsexport_async_post`). `Native/proxy-queue.c` is linked in front of the six functions
+(`-Wl,--wrap`): a thread putting a task in says so, and carrying out its own tasks then tries the lock first.
+Reproduced by loading the page and loading it again 0.7 to 7 s later, 24 times a round: without the guard three
+rounds of three hung, at loads 5, 4 and 11; with it 56 such loads in three rounds and no hang. **Seen once in those 56**: a start
+that stopped at "Could not load file or assembly 'System.Xml.ReaderWriter'" in `Main` (the settings store's type
+initialiser), the page still answering, the mark still turning; the same kind as the user's report of 2026-11-14
+('System.Net.Primitives'). I had left it ("not followed"); his word: "why would we not follow it". **Its cause,
+read in the runtime's source (v10.0.15)**: the loader tells "core" assemblies from the rest (`loader/assets.ts`,
+`coreAssembly` and `assembly` of the boot configuration in `dotnet.js`); on the threaded runtime it starts the
+runtime on its own thread once the core ones are in memory (`startup.ts`) and goes on registering the rest from the
+page's main thread (`mono_wasm_add_assembly`) while the starting runtime registers its time-zone data
+(`mono_register_timezones_bundle` in `mono_wasm_load_runtime`, `driver.c`); both write one table that has no lock
+(`bundled-resources.c`, a `dn_simdhash`), so one's entry can be lost, and an assembly reference not found is kept
+as missing for good (`REFERENCE_MISSING`, `assembly.c`). **A published build lists every assembly as core** (71 of
+71) and has no such moment; **a build that is not published, what Start serves in Debug, lists 7**, some 190 in
+the rest, and both sightings were Debug builds. `main.js` makes the rest core, the symbol files with it, in the
+loader's own hook (`withOnConfigLoaded`, which runs before the lists are read, `loader/config.ts` and `run.ts`).
+Proven on a Debug build: the hook leaves 197 assemblies as core and none in the rest, and 24 loads cut short by a
+second load all started.
+**The runtime that stopped in long runs** (the user's order after the above: "well, I want it"; the cause found the
+same day, 2026-11-21, after hours he rightly lost patience with). The stops (`class-accessors.c:90`,
+`sgen-marksweep.c:328`, `sgen-scan-object.h:93`, a memory access out of bounds in the allocator) all mean a
+reference to memory the collector has taken back: `class-accessors.c:90` is the collector's own filler met as an
+object's class. **A fault of the runtime, with threads on WebAssembly alone, read at v10.0.15**: an object of a class
+with a finaliser is registered for finalisation as it is allocated (`object_new_common_tail` in `object.c`), by
+`sgen_object_register_for_finalization` (`sgen-fin-weak-hash.c`), which notes it in a table of 1024 entries and,
+when that is full, takes the collector's lock to empty it (`LOCK_GC`), or sleeps 200 µs at a time while another
+thread empties it (`mono_thread_info_usleep`). Both waits count the thread as stopped, so another thread's
+collection runs meanwhile (the function's own comment: "a GC was triggered, which then drained the stage entries"),
+and the new object is held by the C functions' variables alone, which on WebAssembly are locals no collector can
+read: the object is taken for dead and its memory given out again or filled. The runtime guards the sibling place,
+where a finaliser is run, against exactly this ("we explicitly pin the object via a gchandle so we don't rely on the
+ref being present on stack/regs which is not scannable on WASM", `sgen_gc_invoke_finalizers`), not this one. Every
+SkiaSharp and HarfBuzzSharp object has a finaliser, and every weak reference SkiaSharp keeps for one, which is why
+the stops sat in Avalonia's text drawing (a font or text blob builder just made, `GlyphRunImpl.GetTextBlob`) and
+text shaping. **The remedy**: `Native/finalizer-registration.c`, linked in front of that function
+(`-Wl,--wrap=sgen_object_register_for_finalization`, as `thread-id.c` and `proxy-queue.c` are; the runtime's
+`sgen-mono.c.o` references the function across files, seen with `llvm-nm`), pins the object by a handle
+(`sgen_gchandle_new`, `sgen_gchandle_free`, the runtime's own remedy) for the length of the registration. A fault
+worth reporting upstream (his to write). **Evidence**: a stress in a scratch copy of the tree, plain objects with a
+finaliser made on three threads beside three that allocate, no Skia: the app's own assertion
+(`class-accessors.c:90`) 0.6 s after its start without the remedy; with it, none in the 30 s the same stress ran,
+which then ended on a stop of its own (below), so that stress is no proof of absence. **The proof is the app's own
+long runs on the repository's build with the remedy: 60 completed, none stopped** (two browsers side by side, a
+browser started for each run; ten further attempts are not counted, the test browser not having come up). **The
+tallies before the remedy** (Example 7 lengthened to 10,000 steps at full resolution, 8-bit, a browser started for
+each run): about one run in twenty stopped, 5 of some 110 in the series that chose the resolution in the View menu,
+none of 45 in those that did not, which was chance, not a cause. **What the hunt went through, each ruled out**:
+the loggers that walk the stack, an older runtime pack, threads ending, the collector's canaries
+(`MONO_GC_DEBUG=nursery-canaries`: no report at a stop), its record of references from old objects to young ones
+(`check-remset-consistency`: none missing), the interpreter's precise stack marking
+(`MONO_INTERPRETER_OPTIONS=-precise`), a wait on a newly made event (the first idea, never tested). Under
+`verify-before-collections` the whole heap was sound at a collection's start and a filler was copied in that
+collection all the same: a stale reference in a place no check walks, which is what a C function's variable is.
+**What reading a stop taught**: the managed frames in the runtime's thread dump are not interpreter frames but
+compiled methods that have exception clauses (they keep an `il_state` for the interpreter to take over at a
+handler), so a method without a clause is missing from the dump and the offset shown is that of the try block or
+handler the frame was in; the build's symbol map (`-p:WasmEmitSymbolMap=true`) names the wasm functions of the
+stack. **Seen in the stress and not followed**: started with the threads that allocate already running, it stalls
+at its own start, one thread never stopping for the first collection (`mono-threads.c:336`, "suspend took" longer
+than the 200 ms the runtime allows; `MONO_SLEEP_ABORT_LIMIT` raises the limit, and at 30 s it still fired), with
+and without the remedy; the app has never shown that stop in some 300 runs. **The scratch copies of the tree are
+gone and no build is made outside the repository again** (see Build and run; the hunt had three, each a build of
+ten to fourteen minutes, which is where its hours went).
+**Where the browser's compiled build loses against native, measured** (2026-11-21, the user's question whether the
+ahead-of-time compiling the browser needs has the faults ReadyToRun had on the desktop, and his word to test each
+workaround; a bench app under `%TEMP%` on the repository's library, native beside the browser's build, the tables
+kept nowhere but here). It is another compiler (Mono's, through LLVM at `-O2`, the whole program, SIMD on) and
+ReadyToRun's fault is not there: **the library runs at 1.6 to 3.5 times native** (CPU engine step 1.6 and 1.7,
+painter 1.9 to 2.2, renderer 2.3 to 2.6, glowing edges 3.5, at Full HD on ten threads). **The one cliff is
+`System.Numerics.Tensors`**: `TensorPrimitives.Sqrt` over a plane row by row on the pool takes 34.6 ms there
+against 0.14 ms native (247 times), `ConvertToHalf` 5.9 against 0.34 (17 times), and the library's nine calls of
+it are its two slow paths, the capture's conversion in `FrameShape.cs` (both planes as halves 37 ms against 2.5,
+15 times) and the 16-bit screen path in `ScreenRenderer.cs` (20 ms against 1.4, 14.5 times). A plain
+`Vector<float>` loop does the roots in 0.61 ms there (2.6 times native), and four lanes of integer operations
+(Fabian Giesen's float_to_half_fast3_rtne, bit for bit the cast's values over a plane of 2,073,600) the halves in
+2.2 ms. Natively `TensorPrimitives.Sqrt` is the faster one (0.14 against 0.23 ms; it has eight lanes on this
+Xeon), the own halves are faster (0.25 against 0.34). The browser's default (8-bit samples, the WebGPU engine)
+touches neither path; a 16-bit preview and the CPU engine do. **What else was tested and is small or nothing**: a
+loop in a method with an exception clause (`using`, `lock`, `try`: the compiler builds such a method without its
+own inlining, `cfg->disable_inline` in the runtime's `mini.c`) costs 8 to 13 %, and the loop split off into a
+method of its own gets it back; the library has 76 methods with a clause and a loop, nearly all orchestration,
+`PngEncoder.Deflate`'s filter loop the one per-byte case; the threaded runtime's polls and its writing of every
+reference to the stack cost nothing measurable (plain loops, object fields, small calls and `Vector<float>` lanes
+run at native speed); of 91,312 methods compiled for the bench, 44 are left to the interpreter
+(`-p:WasmAOTCompilerVerbose=true` and a detailed build log name them: "interp only method"), in the library
+`SimulationRun.RunLoop` and the export job's render lambda, each for a catch inside a finally block, and the run
+loop measured on a 96 × 64 grid is no outlier (its own share 2.7 times native); `-O3`
+(`WasmBitcodeCompileOptimizationFlag`) gains nothing, two paths 10 to 20 % worse. **The nine calls are the
+library's own loops in a browser now** (the same evening, on his word): `Engine/RowMath.cs`, internal, six row
+operations (floats to halves and back, roots, squares, a scaled row, a scaled row added), each
+`TensorPrimitives`' everywhere but in a browser (`OperatingSystem.IsBrowser()`, so the desktop's values and times
+are what they were: capture 2.3 ms, screen path 1.5 ms) and a loop in lanes there. The values are the same bit
+for bit: floats to halves compared with the framework's over all 4,294,967,296 float patterns (a NaN's payload
+is carried over as the framework carries it: 16.7 million patterns had differed before that), halves to floats
+over all 65,536 (the steps of `Half`'s own conversion, lane by lane); `library_check` compares all six with the
+framework's at each run (LIBRARY OK, 875). **In the browser's build: the capture of both planes 37.4 → 5.5 ms,
+the screen path 20.2 → 4.1 ms** (2.4 and 2.8 times native), the loops' values there the casts' (0 unlike). Seen
+in the rebuilt head: Example 16 with 16-bit samples at half resolution, both pictures right, the presenter at 7 to
+8 ms a frame while the run was followed. Left
+as it was that day: the two conversions' lanes ran at 8 ns a value on one thread there, a fifth of what four lanes
+should give (the `Vector128` shifts, found and mended the next day, see "The round of ten" below).
+**A browser that does not give the 4 GB of memory or the 20 GB of storage** (2026-11-21, the user's question how
+the head reacts; each refusal brought about in a headless Edge through its debugging port, on the repository's
+Release build). **Storage**: with the origin's quota at 500 MB (`Storage.overrideQuotaForOrigin`) a run that needs
+16 GB of cache does not start, the sizing of its file being refused (`truncate`, QuotaExceededError; the browser's
+figure for its free storage stays "10.0 GB" under the override): the dialog "The simulation could not start. The
+browser's storage: QuotaExceededError: Failed to execute 'truncate' …: No space available for this operation", the
+program alive. The browser's own words, with nothing about lowering the preview's quality: his to decide.
+**Memory that will not grow** (`WebAssembly.Memory.prototype.grow` made to refuse in the page and, before its own
+code, in every worker): beyond 1.5 GB a run planned at 776 frames in memory ends "125 in memory (0.5 GB) and 4875
+on disk"; beyond 0.6 GB the two parts cannot be made, "the frames get no memory, all of them go to the frame
+cache", and the run completes with 5000 on disk. The "Run started" line names the plan, the "Run Completed" line
+what happened. **The memory itself refused, which was a fault**: the runtime's script asks for a memory that may
+grow to 4 GB (`new WebAssembly.Memory` in `dotnet.native.js`), a browser sets that range aside at once, and where
+it cannot, the runtime logs the error and its `create()` neither returns nor fails: the page's loading mark turned
+for ever. **Now `main.js` stands in for the memory's constructor while the runtime is made** (`WebAssembly.Memory`
+replaced for the length of `dotnet…create()` and put back; the first shared memory with a ceiling that is asked for
+is the program's): the runtime's own request as it is, then the same with a ceiling of 2 GB, then of 1 GB, and
+where all three are refused the start fails in words ("WaveDude Next could not start: the browser gives the
+program no memory to run in, not even one that may grow to 1 GB"). **The first form, a memory made by `main.js`
+and handed over with `withModuleConfig({ wasmMemory })`, broke the Debug build** (found the same night: a memory
+handed over must have the initial size the program declares, 512 pages in a published build and 721 in a Debug
+one, "memory import has 512 pages which is smaller than the declared initial of 721"; the stand-in takes the
+runtime's own figures, whatever they are). The ceiling it got goes to the program as `Main`'s second argument,
+the C library knowing only the one the program is built with, and `FrameArena.TryCreate` makes the two parts within
+it: the heap below 1 GB as ever, the frames above, be that 3 GB, 1 GB or nothing. Proven on the rebuilt head: the
+usual start (4 GB, ready after 5 s, the runtime's memory being the page's); 2 GB at the most ("the program's memory
+ends at 2.00 GB (the browser gave no more; the program is built for 4.00 GB)", a long run planned at 258 frames in
+memory and ended with 250 there and 4750 on disk); 1 GB at the most (none in memory, 5000 on disk, completed);
+every memory refused (the message, where the mark had turned). Not seen: a real device that refuses, another
+browser. **Driver notes**: a script is put into every worker before its own code by `Target.setAutoAttach` with
+`waitForDebuggerOnStart`, a `Runtime.evaluate` on the worker's session and `Runtime.runIfWaitingForDebugger`; into
+the page by `Page.addScriptToEvaluateOnNewDocument`; a word of the driver's stop list must not be in the address
+(a parameter named "abort" ended a run at its first line).
+**The round of ten** (2026-11-21/22, the user's pick of ten from a list of eighteen things to improve in the
+browser head: MP4 export, the user's colour schemes, paste from outside, two tabs, the interpreted methods, the
+conversion loops, the scene outline, start-up and download, the manual's opening, text on whole pixels; functional
+tests on the Debug head in a headless Edge, the confirming ones on one Release build in place; nothing committed).
+**MP4**: the browser's own H.264 encoder (WebCodecs) is the head's `IH264Encoder`.
+`ExportFormats.PlatformH264` is the library's hook (a `PlatformH264Encoder`: a description for the About box and
+the factory), tried before the Media Foundation and ffmpeg; without it a browser has `ExportObstacle.BrowserWithoutH264`
+and no process is started for an ffmpeg that cannot be there. `WebCodecsH264Encoder` with `wwwroot/h264-encoder.js`:
+a frame goes to the page as NV12 straight from the program's memory (`VideoFrame` takes a view of the shared
+memory), the encoder is asked for the stream as an MP4 stores it (`avc: { format: 'avc' }`), the page keeps what
+comes out as records (length, kind, frame number, bytes) and the next call takes them into the program's memory, so
+the receiver is called on the export's own thread; the parameter sets are read from the decoder configuration (the
+avcC record) that comes with the first frame; High, then Main, then Constrained Baseline is asked for, at the lowest
+level that holds the size, the rate and the author's bitrate (the standard's table A-1 in the class); a key frame a
+second; no more than three frames wait in the encoder (`dequeue`); frames out of their order would fail the export
+in words. The dialog offers MP4 where `ExportFormats.IsAvailable` says so; About's last line names the encoder.
+**The browser is asked at the start and not waited for** (`Program.UseEncoderAsync`): Edge takes up to most of a
+second over `isConfigSupported` (it asks the graphics card), which the first form added to every start. **A
+browser's encoder writes no colour tag into its stream** (ffmpeg read "yuv420p" where its own stream says "tv,
+smpte170m"), so `Mp4ContainerWriter` writes a `colr` box (nclx: matrix 6, studio range, primaries and transfer
+unspecified) into every file it makes, ffmpeg's too. Proven: `library_check` (a head's stand-in encoder through
+`ExportFormats.Open`, 876 ok); in the head a 322 × 240 export of 60 frames (0.8 s compiled) and a Full HD one of 40
+(High, level 4.2; 1.2 s compiled, 39 s interpreted), both read back by ffmpeg with every frame and "yuv420p(tv, smpte170m/unknown/unknown)", a frame
+of each looked at; a page without `VideoEncoder`: the log's line and a dialog without MP4. Not seen: a long
+export, another browser, a card without an encoder (Baseline through the browser's software one).
+**The user's colour schemes: nothing was lost, and nothing was changed.** The item ("lost at a reload") was mine
+and wrong: no head ever writes a user scheme; the folder under `%LOCALAPPDATA%` is filled by hand, a scheme loaded
+from a file goes into the project and is saved with it, in a browser as on a desktop. A scheme library of a
+visitor's own in the browser would be a feature with a way in and a way out to design: put to him as options.
+**Paste**: `AvaloniaClipboard` had kept its first read for good wherever the clipboard's changes are not counted
+(anything but Windows: a browser, Linux, macOS), so a copy made elsewhere was never seen, and in a browser the
+first question from a menu read the clipboard, which is where a browser asks for its permission. Now: without a
+count a question answers with the last read and reads again behind it (`Changed` asks the commands again), a paste
+reads first (`ReadNowAsync`, the App's `PasteAsync`, which tells the edit's end itself, the command having ended),
+and in a browser no question reads at all (`AnswersQuestions`): Paste is offered without knowing, a paste that
+finds nothing says so at Info, a refused read at Warn. `ObjectClipboard.Paste` answers whether it pasted. On
+Windows the paste is the old call. Proven in the head with stand-ins for `navigator.clipboard.read` and `write`
+(a headless Edge's clipboard is the user's own): 0 reads until the paste, a source's XML pasted and selected, plain
+words and a refusal each with their line. Not run: the desktop Avalonia head (its path on Windows is the old
+one), Linux, macOS, a real permission prompt.
+**Two tabs**: the cache's 20 GB are one room for all tabs (`OpfsFrameStorage.AvailableBytes` is the room less what
+the storage holds beyond this session's own files, the worker's `others`); seen with two tabs ("the application's
+other tabs hold 4.88 GB of that room"). **The memory is not shared**: each tab's 4 GB are address space, its
+frames, up to 3 GB, its own; one budget for all tabs would send a second tab's frames to the cache: his to say.
+**The interpreted methods**: `ExportJob.Render`'s sink loop and `SimulationRun.RunLoop` each had a catch inside a
+finally block, for which the compiler leaves a whole method to the interpreter; the catches are in a local function
+and a method of their own now (an IL scan for a handler inside a finally: 2 before, 0 after, none in the other
+assemblies of ours).
+**The conversion loops**: one operation at a time in a bench (a browser app under `%TEMP%` on the repository's
+library, compiled ahead of time, without threads): every lane operation of the two loops is the processor's own
+(0.2 to 0.4 ns a value) but the three `Vector128` shifts, which are not (4.2 ns for a line of three), and
+`PackedSimd`'s are. `RowMath` asks for them by name where they exist (`PackedSimd.IsSupported`, settled at compile
+time; the general ones elsewhere): floats to halves 7.9 → 1.4 ns a value on one thread, halves to floats 3.2 → 0.7,
+the values the casts'. Also slow there and not ours to use any more: `Vector.ConvertToInt32` (5.8 ns against 0.4
+for `PackedSimd.ConvertToInt32Saturate`); `Vector.ShiftRightLogical` takes twice the operator `>>>`.
+**The scene outline**: its magnitude is whole numbers throughout now, ⌊√(gx² + gy²) / 4⌋ as the whole root of
+⌊(gx² + gy²) / 16⌋ held to 65535, eight steps of a square, a comparison and a choice in 16-bit lanes
+(`GlowingEdges.WholeRoot`), where it had gone int → float → double → root → float → int, three quarters of the time
+in the conversions there. `library_check`'s byte-for-byte comparison with the pixel-by-pixel formula holds (the
+painted Example 16, noise at Full HD and at 5 × 3), in the browser's build 0 bytes of a Full HD picture of noise
+differ; 162 → 71 ms there on one thread, natively the same as before (11 to 14 ms in `bench-paint`, both).
+**Start-up and download, measured**: a start on this machine is 0.6 s of download, 0.95 s until `Main`'s first line
+(the runtime; 45 MB of WebAssembly to compile), 0.5 s for the head's own preparations, and 1.0 s from Avalonia's
+start to "ready" (the main view), 3.2 to 3.5 s in all. What the page's scripts are asked for at the start
+(settings, the system's font, drops, the encoder) is asked all at once now, where each had been a trip to the
+server of its own: they answer after 0.26 to 0.36 s in the Debug build and 0.21 s in the compiled one, where the
+whole start measured the same before and after (3.4 to 3.5 s from the page's request to "ready", a second load).
+The download is 66.9 MB, 21.7 MB as gzip (what GitHub
+Pages sends), 16.1 MB as brotli: the compiled program 13.3 MB of the gzip, `WaveDudeNext.App` 3.65 MB, of which
+3.3 MB are the manual's 51 figures (PNGs in base64, which hardly compress), fetched by every visitor before
+anything shows. **Put to him, not done**: the figures out of the start's download (a build step that takes them
+out of the browser's copy of the assembly and a fetch when the manual opens), a host that sends brotli; trimming
+our three assemblies and compiling only part of the program are not worth their risk.
+**The manual** opens in 2.8 to 3.2 s in the compiled build (0.65 to 0.78 s to build the document, the rest its
+layout), against 1.4 s in the desktop Avalonia head (from its logs); the eight seconds of the earlier notes were
+the interpreted Debug build. No fault of the browser's; a faster manual is a lazier document in both heads.
+**Text on whole pixels**: `WholePixelShaper` is installed in the browser head as on the desktop
+(`AfterPlatformServicesSetup` in `Program.BuildAvaloniaApp`; its `Install` forgives a `NotSupportedException` too):
+stems whole 195 → 312, split 97 → 75 in one capture of the window, counted along every row.
+**Seen in the final Release build**: the start with the memory's stand-in constructor (4 GB), the shaper's line,
+"H.264: WebCodecs (High profile)", the MP4 export, a paste, About's encoder line, and Example 16 at 16-bit samples
+on the CPU engine (frame 614 from scratch, both pictures and the outline right). **Harness notes**: a save picker
+is stood in for by a page script that answers `showSaveFilePicker` with a handle of the page's own storage, the file
+then brought out through the debugging port as base64; `navigator.clipboard.read` and `write` can be given own
+functions the same way; a bench that hands an operation to a loop as a delegate measures the delegate (5 to 8 ns a
+call); Avalonia's browser clipboard reads with `navigator.clipboard.read()`, then `readText()`, then waits for a
+`paste` event.
+**Cut, and drags that leave the page** (2026-11-22, the user's pick from a second list, "then let's start with the
+copy-paste issue", and his word while it was done: "drag-and-drop is another issue"; uncommitted). **My list's
+first item was wrong**: I had read that Avalonia names the application's own clipboard format
+`application/avn-fmt.…` and that Edge takes no such type from a page (`ClipboardItem.supports` says false) and
+concluded that Copy never reaches the clipboard; run, the write holds `text/plain` alone (Avalonia leaves the
+format out there) and is taken. **The fault that was there**: a write the browser refuses (no permission, the
+page not in front) was an error nobody looked at, red in the status bar as "TaskScheduler.UnobservedTaskException",
+the log said "Copied", and Cut had removed the objects all the same, the write being started and never waited
+for. Now `IClipboard.SetTextAsync` answers when the clipboard has taken the text or refused it (a default
+member: at once with `TrySetText`'s answer, which is the WPF head's; `AvaloniaClipboard`'s waits and makes a
+refusal a warning, "The clipboard may not be written now: nothing was copied (…)"), `ObjectClipboard.CopyAsync`
+and `CutAsync` use it, Cut removing once the clipboard holds the items and not when the selection became another
+one meanwhile, and the App's `CutAsync` tells the edit's end. Proven in the head with a stand-in for
+`navigator.clipboard.write` that refuses what `ClipboardItem.supports` refuses, or everything: copy and paste,
+cut and paste, and a refused cut that leaves the row and shows the warning. Not run: the desktop Avalonia head
+(its clipboard is the user's own), where Cut now also waits for the clipboard.
+**Drags**: inside the page they had worked (a reorder in the tree, a row onto a picture). What could not: a row
+dragged into another tab or a text editor, as between two windows on a desktop. Avalonia has no drag source in
+a browser (its script has neither `dragstart` nor `draggable`), so `DragDrop.DoDragDropAsync` is its in-process
+drag, which ends at the page's edge; and a browser starts a drag of its own only from a press on a draggable
+element whose default was not cancelled, while Avalonia's `pointerdown` handler cancels every press's.
+`IPageDrags` (`App.PageDrags`, the browser head's `PageDrags` with `wwwroot/page-drag.js`): the tree says which
+row the pointer is over, with the row's text (`Arm`, at a hover and again at the press); while something is
+armed the application's element is `draggable` and a capturing `pointerdown` listener makes that one event's
+`preventDefault` do nothing (the left mouse button alone; a finger's or a pen's drag stays the framework's) and
+notes the press (`TakePress`, asked by the tree's press handler, which then starts no drag of the framework's);
+at `dragstart` the drag gets the text as `text/plain`, `copyMove` and a 1 × 1 picture in place of the browser's
+ghost of the whole page, and `Started` reaches the UI thread ahead of the waiting input, `Ended` (`dragend`)
+behind it, so a drop on the page itself is handled while the drag is still known. Inside the page the browser's
+drag comes back through Avalonia's native drop events with unreadable data: the tree goes by `_dragItem` as
+ever, the pictures ask `PageDrags.Dragged`. **Found on the way**: after the browser's `pointercancel` Avalonia
+keeps the pointer captured by the pressed row, no release ever coming, so the next hover and click went to the
+row dragged last; the tree releases the capture at `Started`. A pointer still reported 16 px out
+(`PlatformDragReach`) was not taken by the browser, and the framework's drag starts as before. **A colour scheme
+file dropped on the page** is added to the project (`ProjectDocument.TryOpen` from contents tells it by its
+extension; it had been refused in words). Proven in a headless Edge: with `Input.setInterceptDrags` the
+browser's drag shows as `Input.dragIntercepted` with the row's XML as `text/plain`; not intercepted, the browser
+carries a mouse-made drag through to the drop itself: a row onto each picture ("Source 1 copy" at the drop's
+pixel), a reorder, a click on a row afterwards, and text dropped as another tab would bring it
+(`Input.dispatchDragEvent`). **The user tried it by hand the same day**: copy and paste and drag and drop between
+two browser instances, and between the browser and the native version, "seems to work fine". **Not seen**:
+Firefox and Safari, a drag's look under the pointer. **Harness notes**: the viewport override ends with the debugging session, and a session without it
+clicks at other places than the screenshots show (half an hour lost to it); `ClipboardItem.supports(type)`
+answers what a page may write without touching the clipboard.
+**The user's colour schemes in the browser stay as they are** (2026-11-22, his choice of three: no library of a
+visitor's own schemes there; a scheme travels in its project).
+**The loading mark is the icon, the name and a bar with the megabytes** (2026-11-22, the user's word on the spinner
+over the name: it "does its job, but looks like ass"; his choice, A, of five looks drawn as a page of mock-ups,
+all "logo and progress": A as built, B a ring around the round icon, C the progress as the application's blue
+status bar, D the icon's wave growing outward, E a 2 px line at the page's top. **The mock-ups are kept on his
+word** ("keep the other mock-ups around, I might test them as well"): `%TEMP%\WaveDudeNext\loading-ideas\index.html`
+with `ideas.png`, not to be cleaned away as scratch; `?p=0.57` holds the progress at a value.) `index.html` has
+the mark, `favicon.svg` at 96 px with rounded corners, the name at 22 px, a 280 px bar of the accent colour whose
+width is the variable `--p`, and a caption; `main.js` sets both, so another of the looks is a change of that
+markup and its styles alone. **The progress is the download's own**, in the megabytes that come over the network:
+"12.4 of 21.7 MB", then "Starting…" until the first picture. The runtime tells only a count of files, of which
+the compiled program is three fifths of the bytes, so the files are fetched by the page in the runtime's place
+(`withResourceLoader`; not the runtime's scripts, which are given by address) and read as they arrive; a file
+under way counts by its received bytes over what it unpacks to (the server announces the packed length, a page
+sees unpacked bytes: 3.4 times under gzip and 5 under brotli for the compiled program); each file is checked
+against its hash from the runtime's list, as the browser's own check does for the runtime, and handed over
+whole. **Every file of the list is asked for at once, when the list is there** (`withOnConfigLoaded`), and
+handed over when the runtime comes for it: the runtime asks sixteen at a time, by which the lengths trickled in
+and the whole grew under the bar (38 → 62 MB in the Debug build); asking for the lengths alone ahead (HEAD) was
+tried, and the SDK's host answers that without a length. Until every file has announced itself the caption says
+what has arrived and no whole. A failure for a file sends it the runtime's own way. Seen in the Debug build on a
+throttled connection: "2.7 MB", "11.0 of 61.5 MB", "42.5 of 61.7 MB", "Starting…", the program ready, 227
+requests as before, the page's own thread never held for 0.4 s; and in the compiled build at 16 Mbit/s, dark and
+light: thirteen steps from "1.7 of 15.4 MB" to "14.7 of 15.4 MB" (the SDK's host sends brotli; GitHub Pages'
+gzip is about 21 MB), "Starting…" for the four seconds until the first picture, the program ready, no warning;
+from the browser's cache the start takes what it took (3.4 s). (The words were English whatever the language
+until the next day, see below.)
+**The bar is the whole way to the first picture, not the download alone** (the same night, the user's report:
+"There's a long gap after 'Starting' is displayed"). The bar had been full when the last file was in and then
+stood. Measured in the compiled build, from the page's request: "Starting…" at 0.85 s on a repeat visit (1.35 on
+a first), `Main`'s first line at 1.46, the page's scripts answered at 1.68, the application set up at 2.87,
+"ready" at 3.3, the first picture at 3.6 to 3.7: 2.8 s of start after the files, 4.2 s at a first visit, about
+8 s in a Debug build; the same with the runtime loading its files its own way (the mark taken out of the page:
+`Main` at 1.46 to 1.52, "ready" at 3.1 to 3.3), so fetching the files in the page costs nothing, and the wait
+had been behind the spinner all along. Now the download is the bar's first three fifths (`downloadShare`) and
+the start the rest, in four stages with the shares their times have: the files are in (known to the page),
+`Main` runs, the application is being set up, it is set up and its view is made (`waveDudeStage`, which
+`Program.cs` calls at 1, 2 and 3, the last from the builder's `AfterSetup`). During a stage the bar goes on
+towards the stage's end over five times the stage's usual time, fast at first and ever slower, and the next
+stage takes it on from wherever it is; it is moved by a transform with a transition, which the browser carries
+out beside the page's own work. Seen in the Debug build, sampled every 0.4 s over its 7.6 s: the bar further at
+every sample, where with twice the usual time it had stood at one place for 2.4 s; and in the compiled build,
+a repeat visit every 0.25 s (0.17, 0.60, 0.62, 0.69, 0.71, 0.74, 0.76, 0.78, 0.79, 0.83, the picture) and a first
+visit at 16 Mbit/s every 0.6 s (the megabytes up to 0.59, then 0.64, 0.69, 0.74, 0.78, 0.81, 0.85, 0.92, the
+picture): the program's picture comes before the bar's end, which it never stands at. **The megabytes are a
+display of their own** (2026-11-23, the user's word once "Starting…" had taken their place: "now we've lost the
+KB display. These can be independent"): under the bar, what is going on at the left (`loading-status`:
+"Loading…", then "Starting…") and the megabytes at the right (`loading-size`), which stay at "15.4 of 15.4 MB"
+while the program starts and still count a file that comes then. **The mark is in the program's theme and
+language** (2026-11-23, the user's rule: the settings `WaveDudeNext.Settings.Theme` and
+`WaveDudeNext.Settings.Language` of the browser's local storage where they exist, else the browser's own): a
+script in the page's head, ahead of the body, so nothing is drawn in the other theme first, marks the page with
+`data-theme` for "Light" or "Dark" (the styles' third and fourth rule; without the setting the desktop's scheme
+decides, as the program's System does) and settles the language (the setting's code, else the first two letters
+of `navigator.language`, English where there is no table for it); `globalThis.waveDudeLoading` holds the
+language and its three words, which `main.js` uses for "Starting…" and the megabytes, with the language's
+decimal sign. **The words are in the page, not in the string tables**, which the page cannot read before the
+program is there: Loading…/Starting…/of, Lädt…/Startet…/von, Chargement…/Démarrage…/sur, Laden…/Starten…/van
+("Starting" as the tables' `RunStateStarting`; the unit is MB in all four, as the program writes GB). Seen in
+the compiled build, five loads: no settings on a dark desktop in English; Light and "de" set on a dark desktop
+with an English browser (a light page, "Lädt…", "15,4 von 15,4 MB", and the program then light and German); no
+settings with a light desktop and a French browser; Dark set on a light desktop with a Dutch browser; a Spanish
+browser, which gets English. **The start itself is as
+long as it was** (2.8 s after the files in the compiled build, of which the application's set-up is 1.2 s);
+shortening it was not asked for and would begin with a profile of that set-up.
+**The manual and the license are converted at build in the Avalonia head too** (2026-11-23, the user's report that
+the Debug browser build does not open the manual within 30 seconds, his question how that head makes it, and his
+choice once he knew: "the layout can be fully pre-built, from MD to whatever is required for that particular head",
+"that should have been a basic thing right from the get-go"). Until then `Help/MarkdownDocument` and `Help/SvgFigure`
+of Mark's port, 2,289 lines and a port of the build converter's own parser, read MANUAL.md (843 lines, 90 KB) and
+the 51 figures' SVGs (4.4 MB, embedded resources) at every opening. Now the WPF head's converter,
+`WaveDudeNext.WPF/Build/MarkdownToFlowDocument.cs`, has a second output (`Dialect="Avalonia"`): the same document
+as Avalonia's XAML, block for block the controls the port's renderer had made (a `SelectableTextBlock` with inlines
+for a heading or a paragraph, a `Grid` row of a marker and the item's blocks for a list item, `Border`s of the style
+classes "quote" and "rule", a link as an `InlineUIContainer` holding a `Button` of the class "link" with the target
+in its Tag, a figure as a `Viewbox` over a canvas with the picture and the badges' Borders), every text as a `Run`
+with the text in an attribute, a paragraph's plain text up to the next inline of another kind as one Run (the
+renderer had made one for each source line). `WaveDudeNext.App/Build/Documents.targets` runs it for both documents
+into `obj/.../Documents/Help/Manual.xml` and `License.xml` and writes the pictures to `Documents/Manual/` (the WPF
+head's 51 files byte for byte), all of them `AvaloniaResource`s, and **`Help/HelpDocument` reads the file as data**
+(an `XmlReader`, 15 kinds of element and their attributes, anything else an error naming it, so converter and reader
+are changed together), lists the headings by their tags (`h{level}#{anchor}`, as the WPF paragraph's) and hears the
+links' clicks at the root. The two renderer files and the three kinds of embedded resource are gone.
+**Not compiled by Avalonia's XAML compiler, which was built first and measured**: it turns a document into one
+method, 745 KB of IL for the manual, which the desktop head's JIT took 0.92 s for at the first opening
+(`System.Runtime.JitInfo` around the load: 1159 ms of which 923 the JIT, later loads 262 ms; the old renderer's
+first opening had read in 521 ms), and which the interpreter of a Debug browser build has to prepare (4.1 to 4.7 s
+against 3.2 s as data). As data the first load is 325 ms on the desktop (111 ms of JIT for 190 small methods), as WPF
+reads its BAML. The files are `.xml` because Avalonia compiles every `.axaml` and `.xaml` among the resources.
+**Measured** (the view's own line, "the document read in" and "on screen after"; before and after): the Debug
+browser build 8.9 to 9.2 s and 61 s, now 3.2 s and 55 s; the compiled one 0.65 to 0.78 s and 2.8 to 3.2 s, now 0.56
+to 0.68 s and 2.7 to 3.2 s, so nothing there; the desktop head's first opening 0.52 s and 1.45 s (his log of
+2026-11-15), now 0.32 s and 1.21 s, a second opening 0.19 s and 0.85 s. The download is 0.1 MB smaller (the App's
+assembly 3.65 → 3.54 MB as gzip, the compiled program 45.16 → 44.97 MB). **What remains is the layout, said to him
+before he chose**: linear in the text (in Debug the first 80 lines 5.1 s, 240 lines 15.3 s, all 843 lines 52 s; 2.2
+s compiled, 0.9 s on the desktop), since Avalonia builds every text block's `TextLayout` twice at a first layout, in
+measure and again, unconditionally, in arrange, and calls `Render` for every block wherever it lies
+(`TextBlock.ArrangeOverride` and `CompositingRenderer.UpdateCore`, read at 12.1.5), 91 MB of decoded pictures with
+it; ruled out by a run each, the whole-pixel shaper and a second pass for the scroll bar. **Whose layout it is**
+(the desktop head on a desktop of its own, the document laid out whole and with one kind of control taken out, a
+window each): whole 456 to 512 ms for 3839 visuals and 1826 text blocks; without the figures' 811 badges, a Border
+and a text block each, 386 ms; without the figures 370 ms; without the 433 list markers as well 385 ms, so the
+markers cost nothing measurable; the figures alone 87 ms. So the paragraphs and headings are three quarters to four
+fifths of the layout, the badges most of the rest. Of the 180 ms of reading there, 118 ms are the 51 pictures'
+decoding (90 MB of pixels). Put to him and not taken:
+the document shown section by section, the first at once and the rest when idle (B), or only the sections near the
+view existing (C, with estimated heights and links out of Tab's reach until built); also named, the framework's
+virtualising list, the browser's own HTML, a document control of our own. **Proven**: the manual captured at 90
+scroll positions 700 px apart (its whole 49,000 px) and the license in About at 71, in a headless Edge before and
+after: every capture pixel for pixel the same, in the Debug build and in the compiled one (the first screen at
+scroll position 0 alone differs, in 341 pixels of the scaled main window picture by one or two levels, as two
+sessions of the old code do); a link's click leads to its heading; the WPF head's `Manual.xaml`, `License.xaml` and
+pictures byte for byte what they were before the converter's change; the desktop head on a desktop of its own: 53
+headings, 51 figures, a link's click moved the text, exit 0, the foreground window his. Not run: `AboutCheck`,
+which reads the license through UI Automation (the text blocks are the same controls), and Linux or macOS.
+**Harness notes**: `Compare` is PowerShell's alias of `Compare-Object` and wins over a function of that name, as
+`Type` does; the JIT's share of a step inside the app is `JitInfo.GetCompilationTime(currentThread: true)` with
+`GetCompiledMethodCount` and `GetCompiledILBytes` before and after it; the hidden desktop's launcher keeps the two
+file types' registry values and the settings file and puts them back, since the head's start takes both.
+**A figure's badges are one control** (2026-11-23, the user's choice of the ways put to him to cut the manual's
+layout: "we don't need pixel-perfect, rather, currently the text is not really centered anyway. It just needs to look
+okay"). The 811 numbered badges had been a `Border` and a `TextBlock` each, 1622 controls, every one made, measured,
+arranged and recorded for drawing by itself, its one or two digits laid out twice. Now the converter's Avalonia
+output gathers the badges that follow one another into one element, `help:FigureBadges` with a `help:Badge` line
+for each (centre, size, colours, font, number, tooltip; the root names the namespace
+`using:WaveDudeNext.App.Help`), and `Help/FigureBadges` draws them in its `Render`: a disc with its edge line inside
+the disc's width, and the number centred on it by its ink (`FormattedText.BuildGeometry`'s bounds), a number's text
+laid out once for the document (`BadgeInk`, which `HelpDocument` hands every figure). The tooltip is the control's
+own, set in `OnPointerMoved` to the text of the badge under the pointer and cleared between them; the control is
+hit only where a disc is drawn. The WPF output is byte for byte what it was. The document is 2268 visuals and 1015
+text blocks where it was 3839 and 1826, and as high to the pixel (50,479 px on the desktop). Seen: the first
+figure's badges enlarged, in the browser head (Roboto) and the desktop head (Segoe UI), the numbers in the discs'
+middle; the tooltips of two badges with the pointer moved onto them as a hand does (a single jump onto a badge sets
+the tip but shows it only at the next move, the tooltip service having looked before the tip was there), none
+beside them. UI Automation no longer sees a badge's number as an element of its own. **Measured, the manual on
+screen** (before and with the badges as one control): the Debug browser build 54 to 58 s, now 50.1 s (the document
+read in 2.3 s where it was 3.2); the compiled one 3.2 s at a first opening and 2.75 s at a second, now 3.0 s and
+2.4 to 2.6 s; the desktop head 1.21 s and 0.85 s, now 1.06 s and 0.74 s. Less than the share measured on the
+desktop had promised for the compiled build (0.2 to 0.3 s where a sixth to a fifth of 2.2 s was reckoned).
+**The Debug build's interpreter runs with every optimisation off, and that is its debug level's doing**
+(2026-11-23, found while testing whether the interpreter's own compiler, the "jiterpreter", can be had back; the
+user's word: "We'll also do 5, or at least test it, to assess if it works or not"). What had been switched off on
+2026-11-13 was that compiler: where code is interpreted, the runtime counts how often a stretch is entered and
+turns the hot ones into small WebAssembly modules of their own, and with threads its script writes into each that
+the program's memory grows to 32768 pages at the most (`dotnet.runtime.js` of 10.0.15: `appendULeb(256)`,
+`appendULeb(32768)`), which a memory that may grow to 65536 pages is refused for. **The workaround works**:
+`Native/jiterpreter-memory.js`, a second `pre-js` script, stands in for `WebAssembly.Module` in every thread and
+gives a module that names the memory so a copy with the one byte corrected (`80 80 02` to `80 80 04`): 2305
+modules made in a session, every one through the correction, none refused, a run of 1.2 GB of frames (which
+reach past the 2 GB mark) completed and shown. **But in a Debug build the compiler had nothing to do with the
+slowness, and switching it on changes nothing there**: with it on, the runtime's own counters say "0 traces, 0
+rejected". A Debug build's boot configuration has `debugLevel` -1, and for any level but 0 the runtime starts its
+interpreter with all of its optimisations off, this compiler among them (`mono_wasm_load_runtime_common` in
+`src/mono/browser/runtime/runtime.c`, read at v10.0.0: "debug_level == 0 disables debugging and enables
+interpreter optimizations", `if (debug_level) { interp_opts = "-all,simd"; mono_wasm_enable_debugging
+(debug_level); }`). Measured, the manual's opening in the Debug build, the
+level set in `withOnConfigLoaded` for the test: at the level a Debug build has, read in 3.2 s and on screen after
+54 to 58 s; at level 0 with the compiler off 1.5 s and 15.6 s; at level 0 with the compiler on 1.7 s and 13.3 s, a
+second opening 11.5 s; "ready" 7.0 to 7.7 s instead of 9.1 to 9.7. With the badges as one control: 50.1 s at the
+Debug level, 11.6 s and 9.9 s at level 0. **What level 0 costs**: an error's stack trace names its methods but
+no file and line ("in C:\...\Program.cs:line 277" is gone; a crash asked for through `Program.Crash('ui')` at both
+levels), and no debugger can attach to the managed code in the browser (none is set up). **A Debug build now runs
+optimised and keeps its line numbers** (the same evening, on the user's question "why are the line numbers lost
+otherwise?"). They are lost at level 0 because the runtime hangs three things on that one number: its loader
+fetches the symbol files only for a level other than 0 (`dotnet.js`: `0!=e.debugLevel&&…isDebuggingSupported()`),
+and the same `if (debug_level)` that sets the interpreter's options to "-all,simd" calls
+`mono_wasm_enable_debugging`, which is what later makes the debugger's part call `mono_debug_init`, the one call
+that has the runtime read the symbols (`mono_wasm_debugger_init` in `mini-wasm-debugger.c`, read at v10.0.0: `if
+(!debugger_enabled) return; mono_debug_init (MONO_DEBUG_FORMAT_MONO);`, then sequence points in every method).
+Nothing ties a stack trace's lines to an unoptimised interpreter but that. `Native/debug-symbols.c` is linked in
+front of the two calls (`-Wl,--wrap=mono_wasm_enable_debugging -Wl,--wrap=mono_ee_interp_init`; `runtime.c` lies in
+the runtime pack as source and is compiled at the link, so its calls can be stood in for): the level stays what the
+build has, so the symbols are fetched; `mono_debug_init` is called in the first call's place and the level is not
+handed to the debugger's part; and the interpreter gets the options it would have had at level 0. `main.js` takes
+its `--no-jiterpreter-traces-enabled` back for a build whose level is not 0, so a Debug build has the compiler too
+(through `jiterpreter-memory.js`); a compiled build is as it was (the two calls are inside `#else` of `ENABLE_AOT`,
+and its level is 0). **Measured in the Debug build** (the badges as one control in all of these): the manual on
+screen after 50.1 s before; 15.1 s, a second opening 13.7 s, with the symbols kept and the interpreter optimised;
+13.5 s and 12.1 s with the compiler as well; "ready" after 7.5 to 8.4 s where it was 9.1 to 9.7; the default run
+3.8 s where it was 5.4 to 6.1; a crash's stack trace says "in C:\Work\WaveDudeNext\WaveDudeNext.Browser\Program.cs:line
+277" as before; a source added, the run made and its last frame, stored at about 2.2 GB, shown right. **Given up**:
+a debugger cannot attach to a Debug build's managed code (the two `--wrap` flags out of the project file bring that
+back, with the slow interpreter). **Seen**: the runtime prints "Failed to patch opcode at … into a monitor point" a
+few times a session in the threads' consoles with the compiler on (two threads meeting at one opcode, by the look of
+it; not followed). The option for the compiler's call thunks is gone from `main.js`, the runtime answering "Unable to
+set option 'no-jiterpreter-jit-call-enabled' as it's read-only" at every start. **Harness notes**: the
+program's threads are workers, and their consoles reach a debugging session of the page only after
+`Target.setAutoAttach` (flatten) and a `Runtime.enable` on each worker's session; the runtime's lines there begin
+"MONO_WASM:"; `INTERNAL.jiterpreter_get_options()` and `INTERNAL.jiterpreter_dump_stats(true, false)` on the
+runtime object say what the compiler is set to and what it has made (the latter prints only with
+`--jiterpreter-stats-enabled`); a pipeline cut by `Select-Object -First` left the probe's shell hanging with its
+host and browser alive (ended by hand): a probe's output is taken whole. **A run's time in a headless test depends
+on what else uses the graphics card** (reported to him that evening as "a run is slower in the compiled build than
+in the Debug build", and wrong): the default project's run (1250 frames of 960 × 540 in 8-bit on the WebGPU engine)
+took 8.3 s, 11.8 to 12.4 s and 17.0 s in three sessions of the compiled build, all of it waiting for the card's
+frames by the run's own timing line, against 5.4 to 6.1 s in the Debug build an hour before; with his own Start
+session's server ended (it was running at the time of the slow ones, his page presumably open and drawing), the
+same compiled build made the run in 2.4 to 2.9 s, 3.1 s with a source. A run's time is taken with nothing else on
+the card, and a figure that surprises is taken again before it is reported.
+**The harnesses against the Avalonia head** (the same night, on his word): ten of twelve passed outright
+(`PreviewCheck` 43, `LanguageCheck`, `ProbeGraphCheck` 39, `ImportCheck` 10, `ExportCheck` 45,
+`PreviewQualityCheck`, `SceneImageCheck` 9, `ColorPickerCheck` 13, `AboutCheck` 18, `SelectionCheck` 10).
+`RunCheck` stopped once at 40 checks with the app closed under it (not explained, not repeated) and gave 69 of 71
+at its second run: the foreground guard, and "the automatic re-run follows" within 6 s, which came after 10 s
+because the Tab walk to the handle had let the run reach frame 80 and two preview frames of 5 s each were computed
+first (an edit during a run asks for its frame twice, "the run is stale: X = …" and "the run is stale", both
+heads; said to him, not changed). `KeyboardCheck` stopped at 11: its Tab walk ran backwards in places, keys being
+typed at the machine; its last three checks were not evaluated. **It found the menu bar in the Tab cycle once F10
+had been used**: a menu is a focus scope, and Avalonia's Tab navigation takes the element a scope last had the
+focus on for the scope's first child whatever its presenter's `TabNavigation` says (`TabNavigation.FocusedElement`,
+read at 12.1.5); the headers are no Tab stops now (`TopLevelMenuItemTheme`). Proven by the framework's own order,
+`KeyboardNavigationHandler.GetNext` called by reflection from a startup hook on a desktop of its own: 21 stops
+round, and after a header had had the focus, Tab from the last stop went to that header before and to the first
+stop after. **Harness notes**: UI Automation does not work for a harness on a desktop that is never shown (the
+window has no name and no focused element there), so the keyboard harnesses need the screen; `Debugger.pause` does
+not stop a thread that spins in WebAssembly, while `Profiler.start` before and `Runtime.terminateExecution` at
+the hang, then `Profiler.stop`, give the stack; `Network.setBlockedURLs` blocked nothing; a console line awaited
+after a navigation is found at once in the page before's lines unless the list is cleared; and every start of a
+head takes the file types, a hidden start of the WPF Release build gives them back.
 
 ## People, name, license
 
@@ -2489,7 +3333,7 @@ Private addresses stay out of files. The name was agreed with Jeroen (he propose
 before the rename); the browser version's site is the same organisation's `wavedudenext/wavedudenext.github.io`. The
 README's three links (releases, clone, issues) and the Avalonia head's About (`AboutInfo.Upstream`) name the new
 address; an issue number written down before the move (the native port's, #6) is the same issue there. This clone's
-remote, `github`, still names the old address, which GitHub forwards: his to change. The header text is the editorconfig template, identical in every file,
+remote, `github`, names the new address too. The header text is the editorconfig template, identical in every file,
 never reworded per file.
 
 ## Open items
@@ -2514,6 +3358,158 @@ icon columns, the tree's folder icons in the tree, the window and behind the Add
 and the timeline's ticks. **A figure run shows every look change since the last one**: before saying which figures
 will change, read the log of commits since the last one that touched `Assets` (that evening the prediction named two
 figures and eighteen changed).
+
+**MP4 off Windows** (2026-11-15, the user's design: every platform's own H.264 encoder behind one interface, before
+any part of x264 is considered: Media Foundation as it is, VideoToolbox on macOS, always there, WebCodecs in the
+browser, asked at run time with `VideoEncoder.isConfigSupported`, and on Linux what the system has, with a message
+naming what to install; H.264 is a piece at the edge that can be swapped, see Dependencies). **The interface, the
+container and the Linux encoder were built that day**: `IH264Encoder` (NV12 frames in, encoded frames out to an
+`IH264Receiver`: the parameter sets once, then each frame's NAL units behind 4-byte lengths, the form an MP4 stores),
+`Mp4ContainerWriter` (the in-house container, `MovWriter`'s sibling: `avc1` with its `avcC`, the key frames in `stss`,
+the index reserved at the front by the planned frame count, to a stream it can seek in), `EncoderMp4Writer` (the
+`IFrameSink`: pads an odd size, converts with the planes the Windows writer uses, BT.601 and studio range, feeds the
+encoder) and `FfmpegH264Encoder`: the system's ffmpeg on the path as the encoder alone, raw NV12 into its standard
+input, the raw H.264 stream out of its standard output, cut into frames by `H264AnnexBSplitter` (his choice of two,
+over ffmpeg's own fragmented MP4 on a pipe; an ordinary MP4 from ffmpeg needs a file it can seek in). libx264 where
+ffmpeg has it, at a constant quality (CRF 20 at quality 70 and the author's bitrate rule's slope from there: mine, his
+to change), else libopenh264 at the author's bitrate (not run: this machine's ffmpeg has x264); no B-frames, a key
+frame a second, the stream tagged with the matrix and range of the planes. x264 also puts a key frame at a cut of its
+own finding, left on. `ExportFormats.Open` takes `Mp4Writer` on Windows, unchanged, and the ffmpeg encoder everywhere
+else (macOS too until VideoToolbox is written: mine, his to change); `ExportFormats.ObstacleTo` says what is missing,
+which `Exporter` makes the message of: `ExportMp4NeedsFfmpeg` and `ExportMp4NeedsEncoder` in the four tables (the
+wording mine), Windows N's as before; a probe that found no encoder is made again at the next ask, so an ffmpeg
+installed meanwhile is found without a restart; the App's About names the ffmpeg and its encoder off Windows. Linux
+ships as an AppImage (his word), so the system's ffmpeg is reachable; to watch: an AppImage's start script may set a
+library path its child processes inherit (from memory, not checked). **Proven on this machine**, nothing in it being
+Linux's alone: `library_check` (the splitter on a hand-made stream in pieces of 1, 3 and 7 bytes; the container's
+boxes walked as a reader does, the index at the front and at the end; the sink with a stand-in encoder; and with the
+ffmpeg on the path, the 2018 build: 45 frames, key frames at 1 and 31, the file read back by ffmpeg's own demuxer and
+decoder as "h264 (High) (avc1), yuv420p(tv, smpte170m…), 30 fps", and through an `ExportJob`), LIBRARY OK, 826;
+`bench-export 1920 1080`: the job 28.7 ms a frame through ffmpeg (x264, medium) against 13.9 through Media Foundation
+(NVENC). **Not seen**: a Linux machine (the message in the app, the About line, an AppImage), libopenh264, another
+ffmpeg than the 2018 one, a player other than ffmpeg on the files; no UI harness was run, the app's flow on Windows
+being the old one. **Not built**: VideoToolbox on macOS, an `IH264Encoder` with the same container. **The browser's
+is built** (2026-11-22, `WebCodecsH264Encoder` behind the library's hook `ExportFormats.PlatformH264`, the file
+written into the picked one as it is made; see "The round of ten" under Port), and since that day the container
+carries a `colr` box with the planes' matrix and range, a browser's encoder writing none into its stream. Open: hardware encoders through
+ffmpeg; Windows N through an ffmpeg on its path. Read on the way: x264's library changes its binary interface with
+its build number, which the open function's name carries, so a system's libx264 cannot be called by P/Invoke, and
+VideoLAN publishes command-line builds alone; Cisco's OpenH264 encodes Constrained Baseline alone and its patent cover
+holds only for its binary downloaded by the user; an in-house encoder was weighed and not chosen. **Noticed, not
+checked**: `YuvPlanes` converts with BT.601 and the Windows writer names the range alone, so a player that takes an
+untagged HD stream for BT.709 would show the Media Foundation's files slightly off in colour; what Media Foundation
+writes into the stream was not looked at.
+
+**The tests for the 0.1.4 release of the WPF head** (2026-11-19, the user's request: "extensive tests for the changes
+made since 0.1.3, including the export/rendering"; of the working tree, HEAD 1f198c0 with 76 uncommitted paths, 61
+commits past 0.1.3, be0023f). **A method for the next release, since it found what the harnesses could not**: the
+last release's tree exported with `git archive` under `%TEMP%` and built, and a one-off console compiled once
+against each version's library (the entry points it needs, `Project.Load`, `PartPainter.Paint`, `RunSpec.Create`,
+`FrameStore`, `SimulationRun`, `FrameRenderer`, `ExportJob`, `ExportFormats.Open`, were the same in both), which
+runs the old release's example files through both and prints a line of hashes for the painted scene, two frames of
+both planes on each engine, the probes' recordings, the rendered last frame and every export format's files; two
+result files, compared line by line. Its source and the scripts are kept with the results in
+`%TEMP%\WaveDudeNext\release-test-results` (not in the repository; his to say whether it becomes a tool).
+**Results.** (1) `library_check` 867 ok. (2) The three benches against the notes' figures; the GPU step read
+0.27–0.30 and 0.47–0.53 ms where the notes say 0.21 and 0.38: the 0.1.3 library measured the same that day,
+alternating, twice (0.26–0.29 and 0.48–0.51), so it is the machine's state, no regression. (3) The comparison
+with 0.1.3 over its 24 examples, 240 steps each, 596 lines: 21 examples identical in every line, scene, planes on
+both engines, probes, rendering and the files of AVI, both QuickTime codecs, MPEG-1, the PNG, JPEG and OpenEXR
+sequences, with the MP4 files the same but for 12 bytes of time stamps; Example 1 differs at its later frame on
+both engines, the smoothed square's envelope of 2026-11-10, intended; Examples 6 and 17 differ on the card alone,
+which was the bug of emitters sharing a cell (see Architecture), fixed that day. (4) All 33 current examples
+through the fixed library: no error, 297 exports, the card within 0.02 to 0.09 % of the CPU's field and three runs
+of it bit for bit the same on every one (Example 7 over 2000 steps, its emitters silent before). (5) The app
+against the 0.1.3 app: both layers of six projects as PNG sequences through File > Export by posted keys, 890 files,
+byte for byte the same (the decorations, the colours, an export run against 0.1.3's stored full-quality run).
+(6) The harnesses against the **Release** build: `PreviewCheck` 43, `RunCheck` 71 (stacked pictures), `LanguageCheck`
+0 failures, `ProbeGraphCheck` 39, `ImportCheck` 10, `ExportCheck` 45, `PreviewQualityCheck` 0 failures,
+`SceneImageCheck` 9, `ColorPickerCheck` 13, `AboutCheck` 18, `SelectionCheck` 10; `KeyboardCheck` 14 on the Debug
+build. The Release app's log of the day: 2378 lines, none at Warn or above, no logger without a name. (7) The
+single-file EXE published from the tree (8.5 MB, into `%TEMP%`): nine harness runs, all passed, its log clean, the
+exported MP4 decoded by ffmpeg, the manual opened by F1 (52 contents rows, the first figure with its badges).
+**What the run taught about the harnesses**: `LanguageCheck` and `PreviewQualityCheck` print a check only when it
+fails ("0 failure(s)" is their pass); `KeyboardCheck` needs a Debug build, its Messages walk tabbing to the Trace
+level a Release build does not have; a published EXE's log is `WaveDudeNext.WPF.log` whatever the EXE is called,
+so `ProbeGraphCheck` and `PreviewQualityCheck`, which take the log's name from the EXE's, cannot run against it;
+an array handed to `powershell -File` arrives as one word (again); and PowerShell's `$A` and `$a` are one variable
+(again). The harnesses run against the user's settings file: it was copied first and put back whole at the end
+(no app of his running), and the file types, which every start registers, were given back to the Release build
+by a last start of it. **One pixel row of an 8-bit picture differs by one level by how the window was last redrawn**
+(found as `RunCheck`'s "the re-run reproduces the original frame" failing after `PreviewCheck`, which leaves the
+pictures side by side; 71 of 71 stacked; first reported to the user as "cause not found", which he did not take:
+"fucking fix it buddy"). 82 scattered pixels of one row, a level lower in one channel. **No edit is needed for it**:
+the source's handle focused, the focus moved to any other element and back, and the row differs from the first
+capture and is the same at every later one; each stretch of the row is in one of two states by whether a full or a
+partial redraw of the window drew it last. The cause is the card's sampling of the scaled picture: the 8-bit frame
+(32 × 24 at half resolution) is drawn at 675 × 506 by WPF with linear filtering, row 719's weight between two frame
+rows is 85.50 of 256, the edge of the card's 8-bit rounding, and the texture coordinate differs by a hair between
+WPF's redraw passes. Proven by two builds: without interpolation the row is the same and a texel boundary flips
+instead, whole colours apart; with the picture in a bitmap cache of its own every stage of the cycle is pixel for
+pixel the same. **The cache is not the fix**: at a UI zoom of 1.25 and 1.5 the cached pictures differ from the
+uncached ones over their whole area by up to 48 levels, 8-bit and 16-bit alike (a cache is rendered at the
+element's own size and scaled by the zoom's transform), so it would blur the pictures there; at zoom 1 the 16-bit
+pictures, drawn 1:1, were pixel for pixel the same in both, so only the scaled 8-bit picture has such rows. The
+app is left as it is, the frame being right and the level invisible; **the harnesses compare "the same picture"
+within one level a channel** (`Common.ps1`: `[Native]::Pixels`, `[Native]::Unlike`, `FieldPixels`; `RunCheck`'s
+check and `ColorPickerCheck`'s "keeps its colours"; "differs" checks keep the hash). One level is the bound of the
+effect (a weight a 256th apart); a frame that differs does so by many levels in many pixels. Proven without the
+app, on the captures of the hunt: the pair a level apart, 34 pixels differing at all and none by more than one;
+the same frame scaled otherwise or moved by a frame row, over 300,000; `Pixels` on a form of the script's own shown
+far off the screen without activation; the three scripts parsed. **Not run: `RunCheck` and `ColorPickerCheck`
+themselves with the change**, the user having asked for no more windows that night. Why the 0.1.3 app passed: the
+same row, another redraw history. **Seen on the way, his to judge**: the preview pane, focusable and without a
+`FocusVisualStyle` of its own, shows WPF's dashed focus rectangle around the whole pane when the pane itself has
+the keyboard focus (after F5 by key: a dotted line 15 levels darker along the pane's edges in the dark theme),
+against the theme's rule of no focus rectangles; since before the rebrand.
+**The hunt cost him his patience** ("Stop putting windows in the front when it's not necessary, stop stealing the
+focus, and why did you have 3 instances open doing nothing!?"): about thirty short app sessions in half an hour
+while he worked, twelve of them at zoom 1.25 and 1.5, and three instances left open by a probe of mine that threw
+right after launching the app, its `Start-App` standing before the `try` whose `finally` closes it (a parameter
+named `$Park` had overwritten `Common.ps1`'s `$script:park`: PowerShell's variables know no case and a script's
+parameter is the script scope's variable). He closed them by hand and they saved my probe's orientation and their
+position into his settings file; both put back. **A probe that starts the app is a UI run like a harness**: `Start-App`
+goes inside the `try`; a script's parameters keep clear of `Common.ps1`'s names (`$p`, `$win`, `$hwnd`, `$park`,
+`$A`, `$Trace`); what can be read from captures already taken is read from them; and a series of sessions waits
+for his word. **Not covered by any of it, a hand's**: the mouse (drags of handles, the marquee, the
+gradient bar's markers, the tree's drag and drop, the graph boxes' grips), the memory warning's window, a second
+monitor of another scale, the bundled EXE, a machine without OpenCL or without the Desktop Runtime, and a figure
+run, which needs his word.
+
+**A stopped or paused run's recordings end at its last step** (2026-11-26, found when the user asked what the WPF
+head's 0.1.4 release still lacks and `library_check` was run on HEAD: one run of two failed "GPU scratch series
+matches the GPU run's first 121 samples" and threw at the profile check after it; in every version, 0.1.3 included).
+`SimulationRun` applied the probes' batches to `Traces` at its heartbeat and once more after its last step, which a
+stopped run never reaches and a pause did not do, so the traces ended up to 33 ms of stepping before the frames: a
+graph over a stopped run's last frames lacked its last samples and profiles, and the check compared a run stopped
+early with fewer than 121. Now a pause publishes a heartbeat before its state, and a cancelled run one from its catch
+(`PublishStopped`, a method of its own with the warning, as `ReleaseEngine`). Two checks in `library_check`'s paused
+and stopped run, before: "751 samples at step 838" and "879 samples of 901 steps, 440 profiles of 451"; after: 809 at
+809, 865 of 865, 433 of 433, LIBRARY OK, 878. The first failing run's output was lost to a `tail` of mine (the rule
+above: a failing run's output is kept), so that failure is explained by the mechanism, not read from its own lines.
+**The harnesses with it, once, on the user's word** (the same evening; nine against a single-file EXE published from
+the working tree into `%TEMP%`, `ProbeGraphCheck` and `PreviewQualityCheck` against the Release build, `KeyboardCheck`
+against the Debug build last, which leaves the file types where they were; a driver script that starts each as a
+process of its own, keeps its whole output, ends an instance left open and puts the settings file back; 8 min 21 s):
+`PreviewCheck` 43, `RunCheck` 71 and `ColorPickerCheck` 13 (the first runs of those two with the one-level
+tolerance), `LanguageCheck` and `PreviewQualityCheck` 0 failures, `ImportCheck` 10, `ExportCheck` 45,
+`SceneImageCheck` 9, `AboutCheck` 18, `ProbeGraphCheck` 39, `KeyboardCheck` 14; the three logs without a line at Warn
+or above. `SelectionCheck` stopped at its first check: the "+ Source" button had the focus, the posted Space added no
+source (the app's log has no edit in that session), and the script threw at the row it then looked for, its other
+nine checks not evaluated. Run again alone on his word, with `-Trace` and his hands off the keyboard: 10 of 10, the
+log clean. The first failure's cause is not known (a held Alt would do it: a WPF button leaves Alt+Space to the
+system menu). A single harness against another EXE than the Debug build takes the file types with it: the two
+classes under `HKCU\Software\Classes` are exported with `reg export` before and imported after.
+**The figures retaken for 0.1.4** (the same evening, on the user's word, a full run: 51 figures, no problem, no note,
+the app's log clean): 47 byte for byte as committed, `Legend.md` with them; `main-window.png`, `main-window.svg`,
+`timeline.svg` and `preview.svg` changed, each compared pixel by pixel with the committed picture. Example 16's 9000
+steps: the timeline's ruler (4499 frames where 4999 were, 3971 pixels of its band), one digit of the readout (61
+pixels) and the playhead's badge 29 px further right. And four pixels in each picture under the "g" of the "Right
+box" label, 1 to 4 levels apart, the one label that lies on a lit part of the pictures: the name's outline since it
+is made once and drawn under a translation (2026-11-20), which at the figures' zoom of 1.25 is not the same to the
+level as an outline made in place (the note under Numbers says 0 bytes of the overlays' own drawing at zoom 1).
+`MANUAL.md` said in two places that a run is made first for an export, the Export section and the probes' CSV
+sentence; both now say that the export computes its own frames or values and the preview's run stays.
 
 **Unsolved: clicks on the intensity picture selected nothing** (2026-10-22, seen once, not reproduced). In
 Jeroen's `logical_elements_example.wdproj` (git history up to 02d0e2d; Example 18 is its curated form), after several

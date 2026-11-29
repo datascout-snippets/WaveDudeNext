@@ -268,6 +268,7 @@ internal static class Program
 		CheckMirror(W, H);
 		CheckDecimalLevels(W, H);
 		CheckPulseEnvelope(W, H);
+		CheckEmittersOnOneCell(W, H);
 		CheckMovable();
 		CheckRanges();
 		CheckHistory();
@@ -1272,6 +1273,58 @@ internal static class Program
 		}
 	}
 
+	// Emitters that share a cell (2026-11-19, found by the release tests on Example 6, whose composite source with random
+	// positions puts 225 emitters on 224 cells): the card applied all emitters in one launch, each reading its cell and
+	// writing it back, so two on one cell raced and the field differed from run to run by up to a third of its largest
+	// value. They are applied in passes now (GpuTables.Passes), each cell's emitters in the list's order, as the CPU does.
+	private static void CheckEmittersOnOneCell(int W, int H)
+	{
+		Console.WriteLine("--- emitters that share a cell");
+		// three on one cell (two continuous of different levels, one pulsed), two on another, two alone; one outside
+		var emitters = new List<Emitter>
+		{
+			Make(20, 24, 120, 1.0), Make(40, 12, 90, 0.8), Make(20, 24, 200, 0.7, phase: 1.0), Make(50, 30, 150, 0.6),
+			Make(40, 12, 160, 0.9, SourceMode.Pulsed, PulseShape.SmoothedSquare, onWidth: 3, offWidth: 2), Make(10, 40, 110, 0.5),
+			Make(20, 24, 70, 0.9, SourceMode.Pulsed, PulseShape.Gaussian, onWidth: 4, offWidth: 4, randomize: 3, seed: 77), Make(99, 99, 50, 9.0),
+		};
+		List<Emitter> inside = GpuTables.InCanvas(emitters, W, H);
+		(List<Emitter> ordered, int[] ends) = GpuTables.Passes(inside);
+		bool inOrder = ends.SequenceEqual([4, 6, 7]) && ordered.Count == 7
+			&& ordered.Take(4).Select(e => (e.X, e.Y)).Distinct().Count() == 4 && ordered.Skip(4).Take(2).Select(e => (e.X, e.Y)).Distinct().Count() == 2
+			&& ordered.Where(e => e.X == 20 && e.Y == 24).Select(e => e.Level).SequenceEqual([120.0, 200.0, 70.0])
+			&& ordered.Where(e => e.X == 40 && e.Y == 12).Select(e => e.Level).SequenceEqual([90.0, 160.0]);
+		Check(inOrder, "passes: 7 emitters on 4 cells make passes of 4, 2 and 1, no cell twice in a pass, each cell's emitters in the list's order (" + string.Join(", ", ends) + ")");
+		(List<Emitter> alone, int[] oneEnd) = GpuTables.Passes(Sources().Take(3).ToList());
+		Check(oneEnd.SequenceEqual([3]) && alone.SequenceEqual(Sources().Take(3)) && GpuTables.Passes([]).PassEnds.Length == 0, "passes: emitters on cells of their own are one pass, the list as it is; none, no pass");
+		SceneData scene = SceneData.Empty(W, H, 0);
+		float[] cpu = RunCpu(scene, emitters, 200);
+		float[] apart = RunCpu(scene, [.. emitters.Take(2), .. emitters.Skip(3)], 200);
+		Check(MaxDiff(cpu, apart) > 1e-3f, "the CPU engine applies every emitter of a cell (without the second of three the field differs)");
+		var options = new EngineOptions(1.0, 1.0, false, false, 10.0, 1.0);
+		float worst = 0f;
+		bool repeats = true;
+		float[]? first = null;
+		for (int round = 0; round < 4; round++)
+		{
+			GpuWaveSimulator? gpu = GpuWaveSimulator.TryCreate(scene, options, emitters, out string problems);
+			if (gpu == null)
+			{
+				Console.WriteLine("  skip GPU: " + problems);
+				return;
+			}
+			using (gpu)
+			{
+				Run(gpu, 200);
+				float[] field = (float[])gpu.FieldData.Clone();
+				worst = Math.Max(worst, MaxDiff(cpu, field));
+				first ??= field;
+				repeats &= MemoryMarshal.AsBytes(field.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(first.AsSpan()));
+			}
+		}
+		Check(worst < 1e-3f * Math.Max(1f, MaxAbs(cpu)), "GPU agrees with the CPU on cells with two and three emitters, in four runs (max diff " + worst + " of " + MaxAbs(cpu) + ")");
+		Check(repeats, "GPU: four runs give the same field bit for bit");
+	}
+
 	// The smoothed square's envelope (2026-11-10, Jeroen's report: a source of 20 cycles on and 2 off emitted for 11 and
 	// paused for 11). Until then the rising step went by the nearest rising edge, which cut a burst longer than its gap
 	// at half the period, and each edge's outer half was missing, the envelope stepping by half the amplitude there.
@@ -1875,6 +1928,42 @@ internal static class Program
 			Check(same, "every frame reads back from its tier");
 		}
 		Check(!File.Exists(path), "tiered store: file deleted on dispose");
+		// what a store holds against what it was planned to hold (2026-11-19, the user's report: a run of 55 GB started
+		// without the memory warning on 39 GB of room, behind a run planned at 27.5 GB and cancelled at 0.6 GB, whose whole
+		// plan had been counted as memory it would give back): the blocks made so far, a few ahead of the writer, and
+		// the plan only once every frame is written
+		path = Path.Combine(Path.GetTempPath(), "library_check-held-" + Guid.NewGuid().ToString("N") + FrameCache.Extension);
+		var planned = FrameStore.Create(path, scene.Width, scene.Height, FrameLayers.Field | FrameLayers.Intensity, 1000, 2, ramBudget: 1L << 30);
+		try
+		{
+			for (int frame = 0; frame < 10; frame++)
+			{
+				planned.Write(frame, cpu.FieldData, cpu.IntensityData, cpu.Stride);
+			}
+			Thread.Sleep(100); // the producer's few blocks ahead
+			long held = planned.HeldBytes;
+			Check(planned.RamFrames == 1000 && planned.RamBytes == 1000 * planned.FrameBytes && held >= 10 * planned.FrameBytes && held <= 16 * planned.FrameBytes,
+				"a store planned for 1000 frames in memory holds its 10 written ones and a few made ahead (" + held / planned.FrameBytes + " blocks), not the plan");
+			// the report's figures through the budget's arithmetic at Auto: 41.4 GB available, the outgoing run planned at 27.5 GB and holding 0.6 GB
+			const long gigabyte = 1L << 30;
+			long need = 55 * gigabyte, available = (long)(41.4 * gigabyte);
+			Check(FrameMemory.Budget(available, 64 * gigabyte, FrameMemory.Automatic, (long)(27.5 * gigabyte)) >= need && FrameMemory.Budget(available, 64 * gigabyte, FrameMemory.Automatic, (long)(0.6 * gigabyte)) < need,
+				"the report's run of 55 GB: reckoned to fit with the outgoing run's plan of 27.5 GB counted as freed, not with the 0.6 GB it held");
+		}
+		finally
+		{
+			planned.Dispose();
+		}
+		Check(planned.HeldBytes == 0, "a disposed store holds nothing");
+		path = Path.Combine(Path.GetTempPath(), "library_check-held-" + Guid.NewGuid().ToString("N") + FrameCache.Extension);
+		using (var filled = FrameStore.Create(path, scene.Width, scene.Height, FrameLayers.Field | FrameLayers.Intensity, 20, 2, ramBudget: 1L << 30))
+		{
+			for (int frame = 0; frame < 20; frame++)
+			{
+				filled.Write(frame, cpu.FieldData, cpu.IntensityData, cpu.Stride);
+			}
+			Check(filled.HeldBytes == filled.RamBytes && filled.RamBytes == 20 * filled.FrameBytes, "a store with every frame written holds its plan");
+		}
 		// the same two tiers with a head's own storage in the frame cache's place (2026-11-13: the browser head's is the
 		// storage the browser manages for the page): the store's file is that storage's, sized, written, read and closed there
 		IFrameStorage disk = FrameCache.Storage;
@@ -2624,7 +2713,113 @@ internal static class Program
 		Check(Rgb.FromArgb(lifted.Argb[0]).G == 127 && ((lifted.HalfTable(SampleKind.IntensityRoot, 1f)[0] >> 8) & 0xFF) == 128,
 			"black level 0.5 lifts a 0 channel to 127 in the palette (truncated, as in Python) and to 128 in the half table (rounded)");
 		CheckScreenRenderer(inferno);
+		CheckRowMath();
 	}
+
+	/// <summary>
+	/// The row operations' own loops, which serve in a browser (2026-11-21, <see cref="RowMath"/>): each against
+	/// System.Numerics.Tensors' result, bit for bit. Every half; floats by a stride over all their bit patterns, with
+	/// the patterns around every change of exponent; lengths that leave a remainder beside the lanes.
+	/// </summary>
+	private static void CheckRowMath()
+	{
+		Console.WriteLine("--- row operations (the browser's own loops)");
+		var halves = new Half[65536];
+		for (int i = 0; i < halves.Length; i++)
+		{
+			halves[i] = BitConverter.UInt16BitsToHalf((ushort)i);
+		}
+		var own = new float[65536];
+		var theirs = new float[65536];
+		RowMath.SinglesInLanes(halves, own);
+		TensorPrimitives.ConvertToSingle(halves, theirs);
+		Check(SameBits(own, theirs), "halves to floats: each of the 65,536 halves as the framework converts it");
+
+		// one float pattern in 257, so every exponent, both signs, NaN payloads and the infinities come by, and the
+		// 64 patterns about each exponent's first, where the rounding turns over
+		var patterns = new List<float>(17_000_000);
+		for (ulong bits = 0; bits <= uint.MaxValue; bits += 257)
+		{
+			patterns.Add(BitConverter.UInt32BitsToSingle((uint)bits));
+		}
+		for (uint exponent = 0; exponent < 512; exponent++)
+		{
+			for (int near = -32; near < 32; near++)
+			{
+				patterns.Add(BitConverter.UInt32BitsToSingle(unchecked((exponent << 23) + (uint)near)));
+			}
+		}
+		float[] floats = [.. patterns];
+		var ownHalves = new Half[floats.Length];
+		var theirHalves = new Half[floats.Length];
+		RowMath.HalvesInLanes(floats, ownHalves);
+		TensorPrimitives.ConvertToHalf(floats, theirHalves);
+		Check(SameBits(ownHalves, theirHalves),
+			$"floats to halves: {floats.Length} float patterns (every 257th, and those about each exponent) as the framework converts them, NaN payloads included");
+
+		var random = new Random(21);
+		bool same = true;
+		foreach (int length in new[] { 1, 3, 4, 5, 31, 914, 1920 })
+		{
+			var values = new float[length];
+			var other = new float[length];
+			for (int i = 0; i < length; i++)
+			{
+				values[i] = (float)(random.NextDouble() * (i % 7 == 0 ? 1e-6 : 3.0));
+				other[i] = (float)(random.NextDouble() * 2 - 1);
+			}
+			float factor = (float)(random.NextDouble() * 0.9 + 0.05);
+
+			float[] a = (float[])values.Clone(), b = (float[])values.Clone();
+			RowMath.RootsInLanes(a);
+			TensorPrimitives.Sqrt(b, b);
+			same &= SameBits(a, b);
+
+			a = (float[])other.Clone();
+			b = (float[])other.Clone();
+			RowMath.SquareInLanes(a);
+			TensorPrimitives.Multiply(b, b, b);
+			same &= SameBits(a, b);
+
+			a = new float[length];
+			b = new float[length];
+			RowMath.ScaleInLanes(other, factor, a);
+			TensorPrimitives.Multiply(other, factor, b);
+			same &= SameBits(a, b);
+
+			a = (float[])values.Clone();
+			b = (float[])values.Clone();
+			RowMath.AddScaledInLanes(other, factor, a);
+			TensorPrimitives.MultiplyAdd(other, factor, b, b);
+			same &= SameBits(a, b);
+
+			var shortHalves = new Half[length];
+			var shortTheirs = new Half[length];
+			RowMath.HalvesInLanes(other, shortHalves);
+			TensorPrimitives.ConvertToHalf(other, shortTheirs);
+			same &= SameBits(shortHalves, shortTheirs);
+			a = new float[length];
+			b = new float[length];
+			RowMath.SinglesInLanes(shortHalves, a);
+			TensorPrimitives.ConvertToSingle(shortHalves, b);
+			same &= SameBits(a, b);
+		}
+		Check(same, "roots, squares, a scaled row, a scaled row added and both conversions, at seven lengths from 1 to 1920: bit for bit the framework's");
+		bool refused = false;
+		try
+		{
+			RowMath.HalvesInLanes(new float[5], new Half[4]);
+		}
+		catch (ArgumentException)
+		{
+			refused = true;
+		}
+		Check(refused, "a destination shorter than its source is refused");
+	}
+
+	/// <summary>Whether two arrays hold the same bytes.</summary>
+	private static bool SameBits<T>(T[] one, T[] other) where T : unmanaged =>
+		MemoryMarshal.AsBytes(one.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(other.AsSpan()));
 
 	/// <summary>The preview's 16-bit path (2026-10-23): resampling in value space to the screen's size, the 16-bit colours, the Bayer dither.</summary>
 	private static void CheckScreenRenderer(ColorLut lut)
@@ -5511,6 +5706,8 @@ internal static class Program
 			Thread.Sleep(200);
 			Check(run.State == RunState.Paused && run.StepsDone == atPause && atPause > 0 && atPause < spec.Steps, "paused at step " + atPause + " and holding");
 			Check(run.IsPauseRequested, "pause is reported as requested");
+			// the recordings go with the step count, not with the last heartbeat (up to 33 ms of stepping earlier, until 2026-11-26)
+			Check(run.Traces[0].Series.Count == atPause && run.Traces[0].StepsSampled == atPause, "a paused run's recordings reach its step (" + run.Traces[0].Series.Count + " samples at step " + atPause + ")");
 			run.TogglePause();
 			wait.Restart();
 			while (run.State != RunState.Running && wait.ElapsedMilliseconds < 5000)
@@ -5521,6 +5718,9 @@ internal static class Program
 			run.Stop();
 			Check(run.Completion.Wait(10000) && run.State == RunState.Cancelled && !run.IsActive, "stopped -> Cancelled, " + run.StepsDone + " steps, " + run.FrameCount + " frames");
 			Check(run.FrameCount == store.Count && run.FrameCount > 0, "frame count published matches the store");
+			int profilesDue = run.StepsDone > 0 ? (run.StepsDone - 1) / spec.VisualizeEvery + 1 : 0;
+			Check(run.Traces[0].Series.Count == run.StepsDone && run.Traces[1].Profiles.Count == profilesDue && run.Traces[2].Profiles.Count == profilesDue,
+				"a stopped run's recordings reach its last step and frame (" + run.Traces[0].Series.Count + " samples of " + run.StepsDone + " steps, " + run.Traces[1].Profiles.Count + " profiles of " + profilesDue + ")");
 			if (run.EngineDescription.StartsWith("GPU", StringComparison.Ordinal) && run.FrameCount > 60)
 			{
 				// the GPU scratch path: two requests on one kept engine (the probe program compiled once), compared with the GPU run

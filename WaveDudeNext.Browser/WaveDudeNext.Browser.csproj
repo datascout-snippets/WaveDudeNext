@@ -56,6 +56,11 @@
          reach by reflection in the framework is what the published head is seen to run with: the settings, the
          project files and the examples load there. -->
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <!-- The framework's own error messages stay in the program (2026-11-20): a browser build leaves them out by
+         default and an error then reads as the message's name and its arguments ("XmlSerializeErrorDetails, 1, 1" in
+         the error box of a project file that could not be read, seen 2026-11-15), which tells the user nothing, and
+         the errors of files are what this application shows. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
     <!-- the App project is an executable that is not self-contained, a browser app always is: the SDK's check of the
          pair is for two programs started side by side, which these are not -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
@@ -69,17 +74,36 @@
          thread reports the same thread id); Native\thread-id.c, which says more, is linked in the faulty function's
          place (2026-11-13) -->
     <EmccExtraLDFlags>$(EmccExtraLDFlags) -Wl,--wrap=SystemNative_TryGetUInt32OSThreadId</EmccExtraLDFlags>
+    <!-- The start that never came (about one load in five, the page's main thread at a whole core): the runtime's C
+         library lets the main thread wait for a lock it holds itself, when another thread is allocating at the
+         instant the main thread hands on its first call to a thread. Native\proxy-queue.c, which says more, is linked
+         in front of the six functions concerned (2026-11-21) -->
+    <EmccExtraLDFlags>$(EmccExtraLDFlags) -Wl,--wrap=emscripten_proxy_execute_queue -Wl,--wrap=emscripten_proxy_async -Wl,--wrap=emscripten_proxy_sync -Wl,--wrap=emscripten_proxy_sync_with_ctx -Wl,--wrap=emscripten_proxy_callback -Wl,--wrap=emscripten_proxy_callback_with_ctx</EmccExtraLDFlags>
     <!-- A Debug build did not start (2026-11-12 to 14: "Assertion at mono-threads-wasm.c:201"): emscripten puts the
          stack first in memory when a link is not optimised and names no base for the data (its tools\link.py), so the
          main thread's stack began at address 0, and the threaded runtime asserts that a thread's stack address is not
          null. Naming the base, at emscripten's own default, keeps the data first and the stack behind it, as an
          optimised link has them; it changes nothing in Release. -->
     <EmccExtraLDFlags>$(EmccExtraLDFlags) -s GLOBAL_BASE=1024</EmccExtraLDFlags>
+    <!-- The runtime that stopped now and then in long runs (an assertion in the collector, a few runs in a hundred):
+         the threaded runtime registers a new object with a finaliser while nothing the collector can see holds it,
+         and that registration can wait for the collector's lock, so another thread's collection frees the object
+         under the code that made it. Native\finalizer-registration.c, which says more, is linked in front of the
+         registration and pins the object for its length (2026-11-21) -->
+    <EmccExtraLDFlags>$(EmccExtraLDFlags) -Wl,--wrap=sgen_object_register_for_finalization</EmccExtraLDFlags>
+    <!-- A Debug build's interpreter ran with every optimisation off, because the runtime ties that to the debug
+         level that also has it read the symbol files (the file and line of an error's stack trace).
+         Native\debug-symbols.c, which says more, keeps the symbols and the optimisations both (2026-11-23); a
+         compiled build does not come that way. -->
+    <EmccExtraLDFlags>$(EmccExtraLDFlags) -Wl,--wrap=mono_wasm_enable_debugging -Wl,--wrap=mono_ee_interp_init</EmccExtraLDFlags>
   </PropertyGroup>
 
   <ItemGroup>
     <NativeFileReference Include="Native\thread-id.c" />
     <NativeFileReference Include="Native\framearena.c" />
+    <NativeFileReference Include="Native\proxy-queue.c" />
+    <NativeFileReference Include="Native\finalizer-registration.c" />
+    <NativeFileReference Include="Native\debug-symbols.c" />
   </ItemGroup>
 
   <!-- For a memory that may exceed 2 GB the C library's WebGL layer hands over a view of the bytes a texture upload
@@ -90,6 +114,14 @@
        the link's flags alone it was not. Not a file of the page: it is not copied anywhere. -->
   <ItemGroup>
     <Content Include="Native\webgl-large-memory.js" Kind="pre-js" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <!-- The interpreter's own compiler writes into each module it makes that the program's memory grows to 2 GB at the
+       most, and this head's may grow to 4 GB, so every such module was refused and the compiler had been switched off
+       (2026-11-13). Native\jiterpreter-memory.js, which says more, corrects the one byte as a module is made
+       (2026-11-23); linked in as the script above is. -->
+  <ItemGroup>
+    <Content Include="Native\jiterpreter-memory.js" Kind="pre-js" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <ItemGroup>
